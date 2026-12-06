@@ -35,7 +35,7 @@ def _make_fake_runner(responses: dict[tuple[str, ...], tuple[int, str, str]]):
 
 
 def test_probe_capabilities_and_format_validate_nested_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("EASYEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))  # any existing file path
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))  # any existing file path
     runner, calls = _make_fake_runner(
         {
             ("doctor",): (
@@ -100,7 +100,7 @@ def test_probe_capabilities_and_format_validate_nested_ok(monkeypatch: pytest.Mo
 
 
 def test_verify_project_headless_lifecycle_and_baseline_diff(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("EASYEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
     runner, calls = _make_fake_runner(
         {
             ("doctor",): (0, json.dumps({"ok": True, "value": {"connected": True}}), ""),
@@ -167,7 +167,7 @@ def test_verify_project_headless_lifecycle_and_baseline_diff(monkeypatch: pytest
 
 
 def test_sync_pcb_changes_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("EASYEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
     runner, _ = _make_fake_runner(
         {
             ("open",): (0, json.dumps({"ok": True, "value": {"sessionId": "sid-sync"}}), ""),
@@ -180,7 +180,15 @@ def test_sync_pcb_changes_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cli_unavailable_and_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("EASYEDA_CLI_PATH", str(tmp_path / "does_not_exist.exe"))
+    monkeypatch.delenv("LCEDA_CLI_PATH", raising=False)
+    monkeypatch.delenv("EASYEDA_CLI_PATH", raising=False)
+    # Test PATH auto-detection via shutil.which before testing missing CLI
+    dummy_bin = tmp_path / "lceda-pro"
+    dummy_bin.write_text("", encoding="utf-8")
+    monkeypatch.setattr("shutil.which", lambda name: str(dummy_bin) if name == "lceda-pro" else None)
+    assert find_cli_executable() == str(dummy_bin)
+
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(tmp_path / "does_not_exist.exe"))
     monkeypatch.setattr("shutil.which", lambda _: None)
     monkeypatch.setattr("easyeco.core.jlc_cli._WINDOWS_DEFAULT_PATHS", ())
     assert find_cli_executable() is None
@@ -211,7 +219,7 @@ def test_cli_unavailable_and_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert "Non-JSON" in (res.error_message or "")
 
 
-@pytest.mark.live_eda
+@pytest.mark.live_cli
 def test_live_jlceda_cli_doctor_and_verify_blink(tmp_path: Path) -> None:
     """Real integration check against host `lceda-pro` (skipped only if not installed)."""
     import shutil
