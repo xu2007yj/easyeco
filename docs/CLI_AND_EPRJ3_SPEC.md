@@ -52,7 +52,7 @@
    - `eda.sch_Drc.check(false, false, false)`：成功返回 `{"passed":true,"counts":{"fatalError":0,"error":0,"warn":0},"total":0,"violations":[]}`。
    - `eda.pcb_Drc.check(true, true, false)` 与 `eda.pcb_Net.getNetlist()`：成功在 headless 会话运行并返回值（`pcbDrc: false`，`pcbNetLen: 3981`）。
    - `eda.sch_Document.save()` / `eda.pcb_Document.save()`：成功落盘回 `.eprj3` 文件夹工程。
-   - **注意 `pcb_ManufactureData.getBomFile`**：仅传位置参数 `'bom', 0, ..., true` 会抛出 `o is not iterable`，M1 实现 BOM 读取或校验前必须先用 `lceda-pro doc api --class-name PCB_ManufactureData --method-name getBomFile` 查清正确参数签名（或直接从 `.eprj3` + 导出网表构建确定性 BOM 视图）。
+   - **`sch_ManufactureData.getBomFile` / `pcb_ManufactureData.getBomFile`（M2 实测修复）**：`doc api` 查明签名为 `getBomFile(fileName, fileType)`；`fileType='csv'` 实际返回 **UTF-16LE（`0xff 0xfe` BOM）制表符分隔 TSV**（含列 `No. | Quantity | Comment | Designator | Footprint | Value | Manufacturer Part | Manufacturer | Supplier Part | Supplier`），读取时必须按 `utf-16le` 解码（M0 初测因误传 `0` 参数报 `o is not iterable` 已查清）。
 
 ---
 
@@ -115,11 +115,9 @@
    - **网络拓扑建模**：
      - 原理图侧：引脚连接关系由引脚绝对坐标（`COMPONENT` 位置/旋转/镜像 + `SYMBOL` 内 `PIN` 坐标）与 `WIRE` + `LINE`（`LINE.lineGroup == WIRE.id`）端点重合及导线上的 `ATTR(key="NET")` / 电源网络符号（`docType: 18`）共同决定；**注意原理图坐标单位为 `0.01 inch`（`10 mil`），Y 轴向上（`blink` 中 Y 坐标随编辑器/生成约定可能带正负号，须以实际 `SCH_PAGE` 图元坐标与 `SCH_SourcePin.getGeometry` 实测为准）**。
      - PCB 侧：焊盘网络连接存储在 `PAD_NET` 记录中（`padNet` 必须引用已在 `PCB` 主文档注册的 `NET` 行，且所有命名 `NET` 行必须插在空网络 `["NET",""]` 之后、第一个 `PAD_NET` 之前）；坐标单位为 `1 mil`。
-   - **Schema 演进差异（`4.1.126` 实测）**：
-     - 对 `easyeda-eprj3 v2.2.11` 生成的 `blink` 工程直接运行 `lceda-pro format validate` 时：
-       - `PCB1.epcb2` 严格模式报告 5 个 `SCHEMA_REQUIRED` 错误（`PREFERENCE.preferenceConfig` 及 `PRIMITIVE` `DRC`/`PROHIBITEDREGION`/`BOARDSHAPE`/`PARTITION` 的 `display` 字段缺失），传入 `--lenient true` 后转为 warning 且 `value.ok == true`。
-       - `P1.esch2` 报告 1 个 `REF_DANGLING` 错误（图框模板中的图片 `BLOB` 未内联写入）及 1 个 `COMPANION_MISSING` 警告（`SCH_PAGE` 缺 `CANVAS` 行）。
-     - 因此 M1 校验设计中：`jlc_cli.py` 应同时支持严格模式与 `--lenient` 对照基线（对输入已有历史/模板缺陷记录基线差异，**确保 ECO 修改本身不引入任何新增错误**），并把**工程打开 + `SCH_Drc` + `PCB_Drc` + 网表比对**作为核心电气门禁。
+   - **Schema 演进差异与前置清障实测（`JLCEDA Pro 4.1.126` 实证）**：
+     - **原理图 `.esch2`**：原 `easyeda-eprj3` 图框模板（`Drawing-Symbol_A4`）带有一个未内联 `BLOB` 的图片占位符 `OBJ id="e727"`（`blob:56eab000776c877d1322f55b5cf782d47e0f458623dfd2bbcc2fb4c34ddd8233`），导致 `format validate` 报错 `REF_DANGLING`（`error: 1`）；同时 `SCH_PAGE` 缺少 `CANVAS` 行报 `COMPANION_MISSING`（`warning: 1`）。清除悬空 `OBJ` 并补齐 `CANVAS` 后，`.esch2` 在**严格模式（无 `--lenient`）**下实测达到 `ok: true, error_count: 0, warning_count: 0`。
+     - **PCB `.epcb2`（上游 CLI 自身行为实证）**：在全新隔离会话调用客户端自身 `eda.dmt_Pcb.createPcb()` + `eda.pcb_Document.save()` 生成空白 `PCB2.epcb2`，对其运行不带 `--lenient` 的严格 `format validate` 仍稳定报告相同的 5 个 `SCHEMA_REQUIRED`（`PREFERENCE.preferenceConfig` 及 `PRIMITIVE` `DRC`/`PROHIBITEDREGION`/`BOARDSHAPE`/`PARTITION` 缺 `display`），传入 `--lenient true` 后全部降级为 warning 且 `value.ok == true, error == 0`。证实该 5 项属 `JLCEDA Pro 4.1.126` 上游写盘缺省差异而非样例损坏；Case 1 / Case 2 所有样例均在清理后保证 `--lenient true` 下 `errors: 0`、且 `.esch2` 与 `.ecfg` 严格模式 `errors: 0`。
 
 ---
 

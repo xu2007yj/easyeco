@@ -18,6 +18,7 @@ from easyeco.core.eprj_io import load_project
 from easyeco.core.exceptions import CliUnavailableError, InvalidInputError
 
 __all__ = [
+    "BomExportResult",
     "CliCapabilities",
     "CliCommandResult",
     "DrcSummary",
@@ -137,6 +138,14 @@ class FormatValidateSummary(BaseModel):
     problems: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class BomExportResult(BaseModel):
+    """Official BOM TSV tables exported from JLCEDA Pro SCH & PCB manufacture APIs."""
+
+    sch_bom_rows: list[dict[str, str]] = Field(default_factory=list)
+    pcb_bom_rows: list[dict[str, str]] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+
+
 class DrcSummary(BaseModel):
     """Normalized schematic or PCB DRC check outcome."""
 
@@ -213,6 +222,59 @@ if (pcbTab && eda.dmt_EditorControl.waitForDocumentReady) {
 const imported = await eda.pcb_Document.importChanges(undefined, true);
 await eda.pcb_Document.save();
 return { imported: Boolean(imported) };
+"""
+
+_EXPORT_BOM_JS_TEMPLATE = r"""
+const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function pollReady(fetcher, maxTries = 35, intervalMs = 400) {
+  for (let i = 0; i < maxTries; i++) {
+    try {
+      const items = await fetcher();
+      if (Array.isArray(items) && items.length > 0) return items;
+    } catch {}
+    await waitMs(intervalMs);
+  }
+  return [];
+}
+
+async function decodeBomFile(fileObj) {
+  if (!fileObj) return null;
+  const buf = new Uint8Array(await fileObj.arrayBuffer());
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(buf);
+  }
+  return new TextDecoder('utf-8').decode(buf);
+}
+
+const out = { schBomText: null, pcbBomText: null, errors: [] };
+const pages = await pollReady(() => eda.dmt_Schematic.getAllSchematicPagesInfo());
+if (pages.length > 0) {
+  const t1 = await eda.dmt_EditorControl.openDocument(pages[0].uuid);
+  if (t1 && eda.dmt_EditorControl.waitForDocumentReady) {
+    await eda.dmt_EditorControl.waitForDocumentReady(t1, 10000).catch(() => false);
+  }
+  try {
+    const f = await eda.sch_ManufactureData.getBomFile('EASY_SCH_BOM', 'csv');
+    out.schBomText = await decodeBomFile(f);
+  } catch (e) {
+    out.errors.push('schBom: ' + (e?.message || String(e)));
+  }
+}
+const pcbs = await pollReady(() => eda.dmt_Pcb.getAllPcbsInfo(), 20, 400);
+if (pcbs.length > 0) {
+  const t2 = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
+  if (t2 && eda.dmt_EditorControl.waitForDocumentReady) {
+    await eda.dmt_EditorControl.waitForDocumentReady(t2, 10000).catch(() => false);
+  }
+  try {
+    const pf = await eda.pcb_ManufactureData.getBomFile('EASY_PCB_BOM', 'csv');
+    out.pcbBomText = await decodeBomFile(pf);
+  } catch (e) {
+    out.errors.push('pcbBom: ' + (e?.message || String(e)));
+  }
+}
+return out;
 """
 
 _VERIFY_JS_TEMPLATE = r"""
@@ -354,7 +416,8 @@ class JlcCli:
         exe = find_cli_executable(self._explicit_exe)
         if not exe:
             raise CliUnavailableError(
-                "JLCEDA Pro CLI (`lceda-pro` / `easyeda-pro`) executable not found on system."
+                "未找到嘉立创EDA专业版 CLI（lceda-pro / easyeda-pro）。"
+                "请先安装嘉立创EDA专业版并将其加入 PATH，或设置环境变量 LCEDA_CLI_PATH 指向可执行文件路径。"
             )
         return exe
 
@@ -517,15 +580,18 @@ class JlcCli:
         """Non-throwing capability probe for CLI availability, bridge health, and mode."""
         exe = find_cli_executable(self._explicit_exe)
         if not exe:
-            return CliCapabilities(available=False, error="Executable not found")
+            return CliCapabilities(
+                available=False,
+                error="未找到嘉立创EDA专业版 CLI，请安装客户端或配置环境变量 LCEDA_CLI_PATH。",
+            )
         try:
             doc_info = self.doctor()
+            connected = bool(doc_info.get("connected", False))
             mode = self.mode_query()
             sessions = self.session_list()
             user_alive = sum(
                 1 for s in sessions if s.get("origin") == "user" and s.get("status") == "alive"
             )
-            connected = bool(doc_info.get("connected", False))
             return CliCapabilities(
                 available=connected,
                 executable=exe,
@@ -534,10 +600,22 @@ class JlcCli:
                 version_match=bool(doc_info.get("versionMatch", False)),
                 mode=mode,
                 active_user_sessions=user_alive,
-                error=None if connected else "Bridge not connected",
+                error=None
+                if connected
+                else "未检测到运行中的嘉立创EDA专业版客户端（doctor.connected=false）。请先启动嘉立创EDA专业版桌面端后再试。",
             )
         except CliUnavailableError as exc:
             return CliCapabilities(available=False, executable=exe, error=exc.message)
+
+    def ensure_client_connected(self) -> CliCapabilities:
+        """Verify JLCEDA Pro CLI & bridge connectivity or raise clear Chinese guidance."""
+        caps = self.probe_capabilities()
+        if not caps.available:
+            raise CliUnavailableError(
+                caps.error
+                or "未检测到运行中的嘉立创EDA专业版客户端，请先启动桌面端并确认 `lceda-pro doctor` 返回 connected=true。"
+            )
+        return caps
 
     def verify_project(
         self,
@@ -548,7 +626,7 @@ class JlcCli:
     ) -> VerificationReport:
         """Run format validation + isolated headless DRC & netlist verification."""
         project = load_project(project_path)
-        caps = self.probe_capabilities()
+        caps = self.ensure_client_connected()
         errors: list[str] = []
 
         target_files: list[Path] = [
@@ -619,8 +697,36 @@ class JlcCli:
     def sync_pcb_changes(self, project_path: Path | str) -> bool:
         """Import schematic changes into PCB headlessly with `force=true` and save."""
         project = load_project(project_path)
+        self.ensure_client_connected()
         if not project.pcbs:
             return False
         with self.headless_session(project.index_path) as sid:
             res = self.invoke(sid, _SYNC_CHANGES_JS_TEMPLATE, timeout_ms=45000)
         return isinstance(res, dict) and bool(res.get("imported", False))
+
+    def export_boms(self, project_path: Path | str) -> BomExportResult:
+        """Export official SCH and PCB BOM tables via `lceda-pro` headless getBomFile API."""
+        import csv
+        import io
+
+        project = load_project(project_path)
+        self.ensure_client_connected()
+        with self.headless_session(project.index_path) as sid:
+            res = self.invoke(sid, _EXPORT_BOM_JS_TEMPLATE, timeout_ms=45000)
+        if not isinstance(res, dict):
+            raise CliUnavailableError(f"Unexpected BOM export return type: {type(res).__name__}")
+
+        def _parse_tsv(raw: str | None) -> list[dict[str, str]]:
+            if not raw:
+                return []
+            clean = raw.lstrip("\ufeff").strip()
+            if not clean:
+                return []
+            reader = csv.DictReader(io.StringIO(clean), delimiter="\t")
+            return [{str(k): ("" if v is None else str(v)) for k, v in row.items()} for row in reader]
+
+        return BomExportResult(
+            sch_bom_rows=_parse_tsv(res.get("schBomText")),
+            pcb_bom_rows=_parse_tsv(res.get("pcbBomText")),
+            errors=[str(e) for e in res.get("errors", [])],
+        )

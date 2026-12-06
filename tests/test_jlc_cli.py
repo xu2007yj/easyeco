@@ -170,6 +170,9 @@ def test_sync_pcb_changes_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
     runner, _ = _make_fake_runner(
         {
+            ("doctor",): (0, json.dumps({"ok": True, "value": {"connected": True}}), ""),
+            ("mode", "query"): (0, json.dumps({"ok": True, "value": {"mode": "ONLINE"}}), ""),
+            ("session", "list"): (0, json.dumps({"ok": True, "value": []}), ""),
             ("open",): (0, json.dumps({"ok": True, "value": {"sessionId": "sid-sync"}}), ""),
             ("invoke",): (0, json.dumps({"ok": True, "value": {"imported": True}}), ""),
             ("session", "close"): (0, json.dumps({"ok": True, "value": {"status": "closed"}}), ""),
@@ -177,6 +180,41 @@ def test_sync_pcb_changes_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     cli = JlcCli(runner=runner)
     assert cli.sync_pcb_changes(FIXTURE_DIR) is True
+
+
+def test_disconnected_client_raises_friendly_chinese_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
+    runner, _ = _make_fake_runner(
+        {
+            ("doctor",): (0, json.dumps({"ok": True, "value": {"connected": False}}), ""),
+            ("mode", "query"): (0, json.dumps({"ok": True, "value": {"mode": "OFFLINE"}}), ""),
+            ("session", "list"): (0, json.dumps({"ok": True, "value": []}), ""),
+        }
+    )
+    cli = JlcCli(runner=runner)
+    with pytest.raises(CliUnavailableError) as exc_info:
+        cli.ensure_client_connected()
+    assert "未检测到运行中的嘉立创EDA专业版客户端" in exc_info.value.message
+    assert "doctor.connected=false" in exc_info.value.message
+
+
+def test_export_boms_mocked_tsv(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LCEDA_CLI_PATH", str(FIXTURE_DIR / "blink.eprj3"))
+    tsv = "No.\tQuantity\tDesignator\tValue\tSupplier Part\n1\t1\tR1\t330R\tC23138\n"
+    runner, _ = _make_fake_runner(
+        {
+            ("doctor",): (0, json.dumps({"ok": True, "value": {"connected": True}}), ""),
+            ("mode", "query"): (0, json.dumps({"ok": True, "value": {"mode": "ONLINE"}}), ""),
+            ("session", "list"): (0, json.dumps({"ok": True, "value": []}), ""),
+            ("open",): (0, json.dumps({"ok": True, "value": {"sessionId": "sid-bom"}}), ""),
+            ("invoke",): (0, json.dumps({"ok": True, "value": {"schBomText": tsv, "pcbBomText": tsv, "errors": []}}), ""),
+            ("session", "close"): (0, json.dumps({"ok": True, "value": {"status": "closed"}}), ""),
+        }
+    )
+    cli = JlcCli(runner=runner)
+    bom = cli.export_boms(FIXTURE_DIR)
+    assert bom.sch_bom_rows[0]["Designator"] == "R1"
+    assert bom.pcb_bom_rows[0]["Supplier Part"] == "C23138"
 
 
 def test_cli_unavailable_and_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -238,14 +276,13 @@ def test_live_jlceda_cli_doctor_and_verify_blink(tmp_path: Path) -> None:
     before_alive_cli = {
         s["sessionId"] for s in cli.session_list() if s.get("origin") == "cli" and s.get("status") == "alive"
     }
-    report = cli.verify_project(
-        work_fixture,
-        baseline_problem_keys={("P1.esch2", "REF_DANGLING", "e727")},
-    )
+    report = cli.verify_project(work_fixture)
     after_alive_cli = {
         s["sessionId"] for s in cli.session_list() if s.get("origin") == "cli" and s.get("status") == "alive"
     }
     assert after_alive_cli == before_alive_cli  # Zero leaked headless sessions
+    assert report.passed is True
+    assert all(f.error_count == 0 for f in report.format_results)
     assert report.sch_netlist is not None
     assert report.sch_drc is not None and report.sch_drc.fatal_errors == 0 and report.sch_drc.errors == 0
     assert report.pcb_drc is not None and report.pcb_drc.passed is True
