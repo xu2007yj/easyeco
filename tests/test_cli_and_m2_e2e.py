@@ -115,7 +115,7 @@ def test_cli_inspect_and_disconnected_probe(monkeypatch: pytest.MonkeyPatch, tmp
     rep_cli = tmp_path / "cli_rep"
     src_cli = tmp_path / "cli_src"
     shutil.copytree(CASE1_DIR / "project", src_cli)
-    monkeypatch.setenv("XIAOMI_API_KEY", "sk-mock-dummy-for-offline")
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-offline-test-key")
     monkeypatch.setattr(
         "easyeco.agent.workflow.LlmAdapter.chat",
         lambda self, provider, messages, **_kw: LlmResponse(
@@ -170,7 +170,7 @@ def test_workflow_offline_e2e_case1_and_case2_with_reports(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setenv("XIAOMI_API_KEY", "sk-mock-dummy-for-offline")
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-offline-test-key")
     reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
 
     # Case 1 offline E2E via mocked LLM response.
@@ -275,7 +275,7 @@ def test_workflow_safety_rollback_and_verify_failure_rollback(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setenv("XIAOMI_API_KEY", "sk-mock-dummy-for-offline")
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-offline-test-key")
     reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
 
     src = tmp_path / "c1_src"
