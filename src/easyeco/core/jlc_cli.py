@@ -47,7 +47,10 @@ def find_cli_executable(explicit: Path | str | None = None) -> str | None:
         if p.is_file():
             return str(p)
         return None
-    env_override = os.environ.get("EASYEDA_CLI_PATH", "").strip()
+    env_override = (
+        os.environ.get("LCEDA_CLI_PATH", "").strip()
+        or os.environ.get("EASYEDA_CLI_PATH", "").strip()
+    )
     if env_override:
         p = Path(env_override)
         if p.is_file():

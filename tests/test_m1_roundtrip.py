@@ -22,7 +22,7 @@ from easyeco.core.topology import build_topology
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "blink_sample"
 
 
-@pytest.mark.live_eda
+@pytest.mark.live_cli
 def test_authentic_m1_roundtrip_modify_verify_and_rollback(tmp_path: Path) -> None:
     """Anti-mock M1 gate: real .eprj3 -> snapshot -> controlled attr edit -> real CLI -> rollback."""
     exe = find_cli_executable()

@@ -233,8 +233,12 @@ def _pin_world_pos(
     rotation: float,
     is_mirror: bool,
 ) -> tuple[float, float]:
-    lx = -pin_x if is_mirror else pin_x
-    rx, ry = _rotate_ccw(lx, pin_y, rotation)
+    # Empirically verified against JLCEDA Pro 4.1.126 across 0/90/180/270 deg:
+    # schema rotation applies CCW first, then horizontal mirror flips world X offset
+    # (mathematically equivalent to Rot(-theta) * MirrorX in symbol frame).
+    rx, ry = _rotate_ccw(pin_x, pin_y, rotation)
+    if is_mirror:
+        rx = -rx
     return (round(comp_x + rx, 3), round(comp_y + ry, 3))
 
 
@@ -466,9 +470,14 @@ class CircuitTopologyGraph(BaseModel):
                 continue
             payload[ref] = {
                 "value": comp.value,
+                "name": _first_nonempty(comp.attrs.get("Name")),
                 "mpn": comp.mpn,
+                "manufacturer": comp.manufacturer,
+                "lcsc_part": comp.lcsc_part,
+                "device_uuid": comp.device_uuid,
                 "footprint": comp.footprint_name,
-                "sch_pos": [comp.sch_x, comp.sch_y, comp.sch_rotation],
+                "footprint_uuid": comp.footprint_uuid,
+                "sch_pos": [comp.sch_x, comp.sch_y, comp.sch_rotation, comp.sch_mirror],
                 "pcb_pos": [comp.pcb_x, comp.pcb_y, comp.pcb_angle],
                 "pins": {k: comp.pins[k].net for k in sorted(comp.pins)},
                 "pads": {k: comp.pads[k].net for k in sorted(comp.pads)},
@@ -663,11 +672,7 @@ def _solve_sheet_connectivity(
             }
         )
 
-    # Connect coincident pins (e.g. pin-on-pin or pin directly on flag).
-    pins_by_pt: dict[str, list[str]] = {}
-    for comp in placed_components:
-        for pin in comp["pins"]:
-            pins_by_pt.setdefault(pin["key"], []).append(pin["key"])
+    # Connect pins landing on wire endpoints.
     for comp in placed_components:
         for pin in comp["pins"]:
             pk = pin["key"]
