@@ -22,8 +22,8 @@
 | 验收维度 | 目标指标 | 当前状态 |
 | :--- | :--- | :--- |
 | **M0 环境与 CLI 深度侦察** | 完成本机 CLI 全命令与 `.eprj3` 实测，产出 `CLI_AND_EPRJ3_SPEC.md` 与 `PROPOSAL.md` | ✅ 已完成 |
-| **M1 确定性 EDA 底座** | `eprj_io.py` / `topology.py` / `jlc_cli.py` / `safety.py` + 单元测试覆盖率 ≥ 80% | 🔄 进行中 |
-| **M2 多模型网关与 ECO 引擎** | `adapter.py` / `repair.py` / `dsl.py` / `executor.py` / `cli.py`，跑通 Case 1 & Case 2 | ⏳ 待开发 |
+| **M1 确定性 EDA 底座** | `eprj_io.py` / `topology.py` / `jlc_cli.py` / `safety.py` + 单元测试覆盖率 ≥ 80% | ✅ 已完成（总覆盖率 87%） |
+| **M2 多模型网关与 ECO 引擎** | `adapter.py` / `repair.py` / `dsl.py` / `executor.py` / `cli.py`，跑通 Case 1 & Case 2 | 🔄 进行中 |
 | **M3 闭环自修复与异常熔断** | `workflow.py`（≤ 3 轮自修复）+ `reporter.py`，跑通 Case 3 & Case 4 | ⏳ 待开发 |
 | **M4 多模型厂商兼容性压测** | 同一 Commit 下 12~15 家大模型厂商实测全通过，生成 `BENCHMARK_REPORT.md` | ⏳ 待开发 |
 | **M5 交付打磨与合规自检** | 全新环境端到端复现 4 Cases、`submission_audit.py` 全绿、`v1.0.0` Tag | ⏳ 待开发 |
