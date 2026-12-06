@@ -18,7 +18,7 @@ from easyeco.cli import app
 from easyeco.core.eprj_io import compute_dir_sha256
 from easyeco.core.exceptions import ExitCode, InvalidInputError, SafetyBlockedError, VerifyFailedError
 from easyeco.core.jlc_cli import CliCapabilities, DrcSummary, JlcCli, VerificationReport
-from easyeco.llm.adapter import LlmAdapter, ProviderRegistry
+from easyeco.llm.adapter import LlmAdapter, LlmResponse, ProviderRegistry
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CASE1_DIR = REPO_ROOT / "cases" / "case1_ldo_replace"
@@ -118,12 +118,21 @@ def test_cli_inspect_and_disconnected_probe(monkeypatch: pytest.MonkeyPatch, tmp
     monkeypatch.setenv("XIAOMI_API_KEY", "sk-mock-dummy-for-offline")
     monkeypatch.setattr(
         "easyeco.agent.workflow.LlmAdapter.chat",
-        lambda self, provider, messages, **_kw: _mock_adapter(
-            {
-                "summary": "Update C1 value",
-                "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
-            }
-        ).chat(provider, messages),
+        lambda self, provider, messages, **_kw: LlmResponse(
+            vendor=provider.vendor,
+            requested_model=provider.model,
+            model="mock-flash-v1",
+            content=json.dumps(
+                {
+                    "summary": "Update C1 value",
+                    "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
+                }
+            ),
+            prompt_tokens=80,
+            completion_tokens=40,
+            total_tokens=120,
+            latency_ms=10,
+        ),
     )
     res_run = runner.invoke(
         app,
