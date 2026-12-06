@@ -23,7 +23,7 @@ def _mock_provider(protocol: str = "openai_compat", vendor: str = "xiaomi") -> R
         vendor=vendor,
         protocol=protocol,  # type: ignore[arg-type]
         base_url="https://mock.llm.local/v1",
-        api_key="sk-test-secret-123456",
+        api_key="dummy-test-key",
         model="mock-model-v1",
     )
 
@@ -35,11 +35,11 @@ def test_provider_registry_loads_14_plus_vendors_and_env(monkeypatch: pytest.Mon
     for name in ("xiaomi", "wasu", "openai", "anthropic", "gemini", "deepseek", "qwen", "zhipu"):
         assert name in vendors
 
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-dummy-key")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-deepseek-key")
     resolved = registry.resolve("deepseek", model="deepseek-reasoner")
     assert resolved.vendor == "deepseek"
     assert resolved.model == "deepseek-reasoner"
-    assert resolved.api_key == "sk-deepseek-dummy-key"
+    assert resolved.api_key == "dummy-deepseek-key"
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr("easyeco.llm.adapter.load_dotenv_if_present", lambda *a, **k: None)
@@ -49,7 +49,7 @@ def test_provider_registry_loads_14_plus_vendors_and_env(monkeypatch: pytest.Mon
 
 def test_adapter_supports_openai_anthropic_gemini_and_redacts_errors() -> None:
     def openai_handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["Authorization"] == "Bearer sk-test-secret-123456"
+        assert request.headers["Authorization"] == "Bearer dummy-test-key"
         return httpx.Response(
             200,
             json={
@@ -66,7 +66,7 @@ def test_adapter_supports_openai_anthropic_gemini_and_redacts_errors() -> None:
     assert res.total_tokens == 18
 
     def anthropic_handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["x-api-key"] == "sk-test-secret-123456"
+        assert request.headers["x-api-key"] == "dummy-test-key"
         body = json.loads(request.content)
         assert body["system"] == "sys"
         return httpx.Response(
@@ -89,7 +89,7 @@ def test_adapter_supports_openai_anthropic_gemini_and_redacts_errors() -> None:
     assert res_a.total_tokens == 15
 
     def gemini_handler(request: httpx.Request) -> httpx.Response:
-        assert "key=sk-test-secret-123456" in str(request.url)
+        assert "key=dummy-test-key" in str(request.url)
         return httpx.Response(
             200,
             json={
@@ -108,12 +108,12 @@ def test_adapter_supports_openai_anthropic_gemini_and_redacts_errors() -> None:
     assert res_g.total_tokens == 13
 
     def err_handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(401, text="Bad key Bearer sk-test-secret-123456 rejected")
+        return httpx.Response(401, text="Bad key Bearer dummy-test-key rejected")
 
     adapter_err = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(err_handler)))
     with pytest.raises(EasyECOError) as exc_info:
         adapter_err.chat(_mock_provider(), [LlmMessage(role="user", content="hi")])
-    assert "sk-test-secret-123456" not in str(exc_info.value)
+    assert "dummy-test-key" not in str(exc_info.value)
 
 
 def test_extract_json_and_repair_middleware_recovers_after_schema_error() -> None:
