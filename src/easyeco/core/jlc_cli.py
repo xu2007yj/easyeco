@@ -247,6 +247,18 @@ async function decodeBomFile(fileObj) {
   return new TextDecoder('utf-8').decode(buf);
 }
 
+async function fetchNonEmptyBom(getter) {
+  let last = '';
+  for (let i = 0; i < 6; i++) {
+    const f = await getter();
+    last = (await decodeBomFile(f)) || '';
+    const lines = last.replace(/^\ufeff/, '').trim().split(/\r?\n/).filter(Boolean);
+    if (lines.length >= 2) return last;
+    await waitMs(400);
+  }
+  return last;
+}
+
 const out = { schBomText: null, pcbBomText: null, errors: [] };
 const pages = await pollReady(() => eda.dmt_Schematic.getAllSchematicPagesInfo());
 if (pages.length > 0) {
@@ -255,8 +267,7 @@ if (pages.length > 0) {
     await eda.dmt_EditorControl.waitForDocumentReady(t1, 10000).catch(() => false);
   }
   try {
-    const f = await eda.sch_ManufactureData.getBomFile('EASY_SCH_BOM', 'csv');
-    out.schBomText = await decodeBomFile(f);
+    out.schBomText = await fetchNonEmptyBom(() => eda.sch_ManufactureData.getBomFile('EASY_SCH_BOM', 'csv'));
   } catch (e) {
     out.errors.push('schBom: ' + (e?.message || String(e)));
   }
@@ -268,8 +279,7 @@ if (pcbs.length > 0) {
     await eda.dmt_EditorControl.waitForDocumentReady(t2, 10000).catch(() => false);
   }
   try {
-    const pf = await eda.pcb_ManufactureData.getBomFile('EASY_PCB_BOM', 'csv');
-    out.pcbBomText = await decodeBomFile(pf);
+    out.pcbBomText = await fetchNonEmptyBom(() => eda.pcb_ManufactureData.getBomFile('EASY_PCB_BOM', 'csv'));
   } catch (e) {
     out.errors.push('pcbBom: ' + (e?.message || String(e)));
   }

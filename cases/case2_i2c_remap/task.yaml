@@ -1,0 +1,36 @@
+case_id: case2_i2c_remap
+title: Remap MCU U1 I2C_SCL/I2C_SDA from pins 3/4 to spare pins 5/6
+category: normal_pin_remap
+project_dir: project
+instruction: >
+  将主控 MCU U1 (STM32G030F6P6) 的 I2C_SCL 与 I2C_SDA 信号从当前冲突引脚
+  3 (PB6_I2C1_SCL) / 4 (PB7_I2C1_SDA) 重映射到备用硬件 I2C 引脚
+  5 (PB10_I2C2_SCL) / 6 (PB11_I2C2_SDA)，保持旧引脚 3 与 4 悬空断开，
+  同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。
+  严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与晶振子电路 (Y1, C4, C5)。
+constraints:
+  position_locked_refs:
+    - J1
+    - U2
+    - C1
+    - C2
+    - Y1
+    - C4
+    - C5
+  protected_subcircuit_refs:
+    - J1
+    - U2
+    - C1
+    - C2
+    - Y1
+    - C4
+    - C5
+target:
+  refdes: U1
+  remaps:
+    - old_pin: "3"
+      new_pin: "5"
+      net_name: I2C_SCL
+    - old_pin: "4"
+      new_pin: "6"
+      net_name: I2C_SDA

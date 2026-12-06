@@ -1,0 +1,26 @@
+case_id: case1_ldo_replace
+title: Replace LDO U2 with pin-to-pin ME6211C33M5G-N (C82942)
+category: normal_component_replace
+project_dir: project
+instruction: >
+  将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号
+  ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N，
+  Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。
+  必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0)
+  及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。
+constraints:
+  position_locked_refs:
+    - U2
+  protected_subcircuit_refs: []
+  locked_thermal_vias:
+    - [520.0, 280.0]
+    - [520.0, 320.0]
+target:
+  refdes: U2
+  replacement:
+    Name: ME6211C33M5G-N
+    Value: 3.3V/500mA
+    Manufacturer: Microne
+    Manufacturer Part: ME6211C33M5G-N
+    LCSC_Part: C82942
+    Supplier: LCSC

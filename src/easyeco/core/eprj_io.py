@@ -204,11 +204,18 @@ class ContainerDocument:
         return self.max_ticket() + 1
 
     def serialize(self) -> str:
+        all_recs = [rec for sec in self.sections for rec in (sec.dochead, *sec.records)]
+        modified = any(
+            rec._raw_line is None or rec._orig_sig != _signature(rec.head, rec.body)
+            for rec in all_recs
+        )
         lines: list[str] = []
         for sec in self.sections:
-            lines.append(sec.dochead.to_line())
-            for rec in sec.records:
-                lines.append(rec.to_line())
+            for rec in (sec.dochead, *sec.records):
+                line = rec.to_line()
+                if modified and line and not line.endswith("|"):
+                    line = f"{line}|"
+                lines.append(line)
         return ("\n".join(lines) + "\n") if lines else ""
 
     def save(self) -> None:
