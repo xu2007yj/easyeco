@@ -212,8 +212,10 @@ def test_cli_unavailable_and_error_paths(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 @pytest.mark.live_eda
-def test_live_jlceda_cli_doctor_and_verify_blink() -> None:
+def test_live_jlceda_cli_doctor_and_verify_blink(tmp_path: Path) -> None:
     """Real integration check against host `lceda-pro` (skipped only if not installed)."""
+    import shutil
+
     exe = find_cli_executable()
     if not exe:
         pytest.skip("lceda-pro not installed")
@@ -222,11 +224,14 @@ def test_live_jlceda_cli_doctor_and_verify_blink() -> None:
     if not caps.available:
         pytest.skip(f"lceda-pro bridge unavailable: {caps.error}")
 
+    work_fixture = tmp_path / "blink_live"
+    shutil.copytree(FIXTURE_DIR, work_fixture)
+
     before_alive_cli = {
         s["sessionId"] for s in cli.session_list() if s.get("origin") == "cli" and s.get("status") == "alive"
     }
     report = cli.verify_project(
-        FIXTURE_DIR,
+        work_fixture,
         baseline_problem_keys={("P1.esch2", "REF_DANGLING", "e727")},
     )
     after_alive_cli = {
