@@ -185,3 +185,21 @@ def test_repair_middleware_fails_after_exhausting_retries() -> None:
             _mock_provider(),
             [LlmMessage(role="user", content="bad")],
         )
+
+
+def test_extract_json_balanced_braces_escaped_strings_and_bad_fence() -> None:
+    prose = (
+        'Sure! First broken {bad json}.\n'
+        '```json\nnot valid {\n```\n'
+        'Now the real answer: {"summary": "Quote \\"ok\\" and \\\\brace {x}", '
+        '"operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "R1", "attributes": {"Value": "1k"}}]} end.'
+    )
+    out = extract_json_text(prose)
+    parsed = json.loads(out)
+    assert parsed["summary"].startswith('Quote "ok"')
+
+    with pytest.raises(InvalidInputError, match="empty"):
+        extract_json_text("<think>only thinking</think>   ")
+
+    with pytest.raises(InvalidInputError, match="Failed to extract"):
+        extract_json_text("plain text without json")

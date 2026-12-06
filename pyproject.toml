@@ -16,6 +16,9 @@ dependencies = [
   "httpx>=0.27.0",
 ]
 
+[project.scripts]
+easyeco = "easyeco.cli:app"
+
 [dependency-groups]
 dev = [
   "pytest>=8.2.0",
@@ -30,6 +33,7 @@ testpaths = ["tests"]
 addopts = "-ra"
 markers = [
   "live_cli: tests that invoke local JLCEDA Pro CLI (lceda-pro)",
+  "live_llm: tests that call real LLM APIs configured in .env",
 ]
 
 [tool.coverage.run]
