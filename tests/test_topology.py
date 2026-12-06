@@ -54,15 +54,21 @@ def test_subcircuit_digest_and_locked_detection(tmp_path: Path) -> None:
     copy_dir = tmp_path / "blink_locked"
     shutil.copytree(FIXTURE_DIR, copy_dir)
 
+    base_graph = build_topology(FIXTURE_DIR)
+    r1_pcb_id = base_graph.get_component("R1").pcb_record_id
+    r1_pad2_id = base_graph.get_component("R1").pads["2"].pad_id
+    assert r1_pcb_id and r1_pad2_id
+
     # Lock R1 on PCB and mutate R1 PCB PAD_NET to create an intentional SCH/PCB mismatch
     proj = load_project(copy_dir)
     pcb_doc = next(iter(proj.pcbs.values()))
     pcb_main = pcb_doc.main_section
     assert pcb_main is not None
+    target_pad_net_id = f'["PAD_NET","{r1_pcb_id}","2","{r1_pad2_id}"]'
     for rec in pcb_main.records:
-        if rec.type == "COMPONENT" and rec.id == "e412dd91d49ba1dd":
+        if rec.type == "COMPONENT" and rec.id == r1_pcb_id:
             rec.body["locked"] = True
-        elif rec.type == "PAD_NET" and rec.id == '["PAD_NET","e412dd91d49ba1dd","2","e7"]':
+        elif rec.type == "PAD_NET" and rec.id == target_pad_net_id:
             rec.body["padNet"] = "3V3"
     pcb_doc.save()
 
@@ -73,7 +79,6 @@ def test_subcircuit_digest_and_locked_detection(tmp_path: Path) -> None:
     assert graph.missing_footprint_refs() == []
 
     # Digest stability for untouched J1/D1 subcircuit
-    base_graph = build_topology(FIXTURE_DIR)
     assert graph.subcircuit_digest(["J1", "D1"]) == base_graph.subcircuit_digest(["D1", "J1"])
     assert graph.subcircuit_digest(["R1"]) != base_graph.subcircuit_digest(["R1"])
 
