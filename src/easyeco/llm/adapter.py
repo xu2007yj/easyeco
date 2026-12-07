@@ -206,9 +206,11 @@ class LlmAdapter:
         *,
         client: httpx.Client | None = None,
         timeout_s: float = 60.0,
+        max_transport_retries: int = 2,
     ) -> None:
         self._external_client = client
         self._timeout_s = timeout_s
+        self._max_transport_retries = max(0, int(max_transport_retries))
 
     def chat(
         self,
@@ -225,24 +227,35 @@ class LlmAdapter:
         )
 
         own_client = self._external_client is None
-        client = self._external_client or httpx.Client(timeout=self._timeout_s)
-        try:
-            resp = client.post(url, headers=headers, json=payload)
-            if resp.status_code >= 400:
-                body_preview = _redact_secrets(resp.text[:500], [provider.api_key])
+        retries = self._max_transport_retries if own_client else 0
+        data: dict[str, Any] | None = None
+        for attempt in range(retries + 1):
+            client = self._external_client or httpx.Client(timeout=self._timeout_s)
+            try:
+                resp = client.post(url, headers=headers, json=payload)
+                if resp.status_code in (429, 502, 503, 504) and attempt < retries:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                if resp.status_code >= 400:
+                    body_preview = _redact_secrets(resp.text[:500], [provider.api_key])
+                    raise EasyECOError(
+                        f"LLM API error from vendor '{provider.vendor}' (HTTP {resp.status_code}): {body_preview}",
+                    )
+                data = resp.json()
+                break
+            except httpx.HTTPError as exc:
+                if attempt < retries:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                msg = _redact_secrets(str(exc), [provider.api_key])
                 raise EasyECOError(
-                    f"LLM API error from vendor '{provider.vendor}' (HTTP {resp.status_code}): {body_preview}",
-                )
-            data = resp.json()
-        except httpx.HTTPError as exc:
-            msg = _redact_secrets(str(exc), [provider.api_key])
-            raise EasyECOError(
-                f"Network/HTTP error calling LLM vendor '{provider.vendor}': {msg}",
-            ) from exc
-        finally:
-            if own_client:
-                client.close()
+                    f"Network/HTTP error calling LLM vendor '{provider.vendor}': {msg}",
+                ) from exc
+            finally:
+                if own_client:
+                    client.close()
 
+        assert data is not None
         latency_ms = max(1, int(round((time.perf_counter() - t0) * 1000)))
         return self._parse_response(provider, data, latency_ms)
 

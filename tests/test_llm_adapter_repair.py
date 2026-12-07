@@ -203,3 +203,34 @@ def test_extract_json_balanced_braces_escaped_strings_and_bad_fence() -> None:
 
     with pytest.raises(InvalidInputError, match="Failed to extract"):
         extract_json_text("plain text without json")
+
+
+def test_adapter_retries_transient_transport_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = {"n": 0}
+
+    class _FakeClient:
+        def __init__(self, **_kw: object) -> None:
+            pass
+
+        def post(self, *_a: object, **_kw: object) -> httpx.Response:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise httpx.ConnectError("transient ssl eof")
+            return httpx.Response(
+                200,
+                json={
+                    "model": "mimo-v2.6-flash",
+                    "choices": [{"message": {"content": "ok"}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 2, "total_tokens": 7},
+                },
+            )
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr("easyeco.llm.adapter.httpx.Client", _FakeClient)
+    monkeypatch.setattr("easyeco.llm.adapter.time.sleep", lambda *_a: None)
+    adapter = LlmAdapter(max_transport_retries=2)
+    res = adapter.chat(_mock_provider(), [LlmMessage(role="user", content="hi")])
+    assert calls["n"] == 2
+    assert res.content == "ok"
