@@ -76,10 +76,16 @@ def build_topology_diff(
         b_pins = [f"{r}.{p}" for r, p in (before.nets[net].pins if net in before.nets else [])]
         a_pins = [f"{r}.{p}" for r, p in (after.nets[net].pins if net in after.nets else [])]
         if b_pins != a_pins:
-            net_diffs[net] = {"before_pins": b_pins, "after_pins": a_pins}
+            b_set, a_set = set(b_pins), set(a_pins)
+            net_diffs[net] = {
+                "before_pins": b_pins,
+                "after_pins": a_pins,
+                "disconnected_pins": sorted(b_set - a_set),
+                "connected_pins": sorted(a_set - b_set),
+            }
 
     protected = sorted(set(protected_subcircuit_refs))
-    subcircuit_digests = {}
+    subcircuit_digests: dict[str, Any] = {}
     if protected:
         b_dig = before.subcircuit_digest(protected)
         a_dig = after.subcircuit_digest(protected)
@@ -89,6 +95,47 @@ def build_topology_diff(
             "after": a_dig,
             "unchanged": b_dig == a_dig,
         }
+        # Partition protected refs by non-GROUND net connectivity for subgroup audit digests.
+        p_set = set(protected)
+        adj: dict[str, set[str]] = {r: set() for r in protected}
+        for net_name, net_obj in before.nets.items():
+            if before.classify_net(net_name) == "GROUND":
+                continue
+            members = sorted({r for r, _ in net_obj.pins if r in p_set})
+            for r1 in members:
+                for r2 in members:
+                    if r1 != r2:
+                        adj[r1].add(r2)
+        seen: set[str] = set()
+        clusters: list[list[str]] = []
+        for root in protected:
+            if root in seen:
+                continue
+            stack = [root]
+            comp: list[str] = []
+            while stack:
+                cur = stack.pop()
+                if cur in seen:
+                    continue
+                seen.add(cur)
+                comp.append(cur)
+                stack.extend(sorted(adj[cur] - seen))
+            clusters.append(sorted(comp))
+        if len(clusters) > 1:
+            subgroups: list[dict[str, Any]] = []
+            for idx, grp in enumerate(clusters, start=1):
+                gb = before.subcircuit_digest(grp)
+                ga = after.subcircuit_digest(grp)
+                subgroups.append(
+                    {
+                        "name": f"subcircuit_{idx}",
+                        "refs": grp,
+                        "before": gb,
+                        "after": ga,
+                        "unchanged": gb == ga,
+                    }
+                )
+            subcircuit_digests["subgroups"] = subgroups
 
     return {
         "component_diffs": component_diffs,
@@ -153,10 +200,15 @@ class ReportWriter:
             diff_data["cli_verification"] = {
                 "passed": verification.passed,
                 "errors": verification.errors,
-                "sch_drc": verification.sch_drc.model_dump(exclude={"violations"})
+                "strict_error_count": verification.strict_error_count,
+                "known_upstream_error_count": verification.known_upstream_error_count,
+                "new_error_count": verification.new_error_count,
+                "strict_format_results": [r.model_dump() for r in verification.strict_format_results],
+                "format_results": [r.model_dump() for r in verification.format_results],
+                "sch_drc": verification.sch_drc.model_dump()
                 if verification.sch_drc
                 else None,
-                "pcb_drc": verification.pcb_drc.model_dump(exclude={"violations"})
+                "pcb_drc": verification.pcb_drc.model_dump()
                 if verification.pcb_drc
                 else None,
                 "new_format_problems": verification.new_format_problems,
@@ -302,8 +354,9 @@ class ReportWriter:
 
         pos_deltas = diff_data.get("position_deltas") or {}
         sub_digs = diff_data.get("subcircuit_digests") or {}
-        if pre_safety or post_safety or pos_deltas or sub_digs:
-            lines.extend(["## 三、安全门禁与约束不变性校验", ""])
+        net_diffs = diff_data.get("net_diffs") or {}
+        if pre_safety or post_safety or pos_deltas or sub_digs or net_diffs:
+            lines.extend(["## 三、安全门禁、网络拓扑 Diff 与约束不变性校验", ""])
             if pre_safety:
                 lines.append(f"- **Pre-Patch Gate**：`passed={pre_safety.passed}` ({len(pre_safety.violations)} violation(s))")
             if post_safety:
@@ -315,8 +368,30 @@ class ReportWriter:
             if "protected" in sub_digs:
                 pd = sub_digs["protected"]
                 lines.append(
-                    f"- **受保护子电路哈希 ({', '.join(pd['refs'])})**：`unchanged={pd['unchanged']}` (`{pd['before'][:16]}...`)"
+                    f"- **受保护总集哈希 ({', '.join(pd['refs'])})**：`unchanged={pd['unchanged']}` (`before={pd['before']}` | `after={pd['after']}`)"
                 )
+                for sg in sub_digs.get("subgroups") or []:
+                    lines.append(
+                        f"  - 子电路 `{', '.join(sg['refs'])}`：`unchanged={sg['unchanged']}` (`before={sg['before']}` | `after={sg['after']}`)"
+                    )
+            if net_diffs:
+                lines.extend(
+                    [
+                        "",
+                        "### 前后网络拓扑变更明细 (`net_diffs`)",
+                        "",
+                        "| 网络名 | 断开旧引脚 | 新连入引脚 | 变更前全部引脚 | 变更后全部引脚 |",
+                        "| :--- | :--- | :--- | :--- | :--- |",
+                    ]
+                )
+                for net_name, nd in sorted(net_diffs.items()):
+                    disc = ", ".join(nd.get("disconnected_pins") or []) or "-"
+                    conn = ", ".join(nd.get("connected_pins") or []) or "-"
+                    bstr = ", ".join(nd.get("before_pins") or []) or "-"
+                    astr = ", ".join(nd.get("after_pins") or []) or "-"
+                    lines.append(f"| `{net_name}` | `{disc}` | `{conn}` | `{bstr}` | `{astr}` |")
+            else:
+                lines.append("- **前后网络拓扑 Diff**：`0` 处网络引脚变更")
             lines.append("")
 
         if verification is not None:
@@ -327,29 +402,94 @@ class ReportWriter:
                     "## 四、JLCEDA Pro 官方 CLI 闭环校验",
                     "",
                     f"- **总体核验结果 (`passed`)**：`{verification.passed}`",
-                    f"- **Format Validate 新错误数**：`{len(verification.new_format_problems)}`",
-                    f"- **SCH_Drc**：`passed={sch_drc.passed if sch_drc else None}` (`fatal={sch_drc.fatal_errors if sch_drc else '-'}, errors={sch_drc.errors if sch_drc else '-'}, warnings={sch_drc.warnings if sch_drc else '-'}`)",
-                    f"- **PCB_Drc**：`passed={pcb_drc.passed if pcb_drc else None}` (`errors={pcb_drc.errors if pcb_drc else '-'}, warnings={pcb_drc.warnings if pcb_drc else '-'}`)",
-                    "",
+                    (
+                        f"- **Format Validate 错误统计**："
+                        f"严格模式总错误数 = `{verification.strict_error_count}` | "
+                        f"上游已知基线错误数 = `{verification.known_upstream_error_count}` | "
+                        f"本次改版新增错误数 = `{verification.new_error_count}`"
+                    ),
                 ]
             )
+            if verification.strict_format_results or verification.format_results:
+                strict_by_name = {Path(r.file).name: r for r in verification.strict_format_results}
+                lenient_by_name = {Path(r.file).name: r for r in verification.format_results}
+                all_fnames = sorted(set(strict_by_name) | set(lenient_by_name))
+                lines.extend(
+                    [
+                        "",
+                        "| 容器文件 | 严格模式 (ok / err / warn) | 有效/宽容模式 (ok / err / warn) | 说明 |",
+                        "| :--- | :--- | :--- | :--- |",
+                    ]
+                )
+                for fname in all_fnames:
+                    sr = strict_by_name.get(fname)
+                    lr = lenient_by_name.get(fname)
+                    s_txt = f"ok={sr.ok}, err={sr.error_count}, warn={sr.warning_count}" if sr else "-"
+                    l_txt = f"ok={lr.ok}, err={lr.error_count}, warn={lr.warning_count}" if lr else "-"
+                    note = (
+                        "上游 JLCEDA Pro 4.1.126 .epcb2 缺省字段差异（--lenient 降级为 warning）"
+                        if sr and lr and sr.error_count > lr.error_count
+                        else "无新增错误"
+                    )
+                    lines.append(f"| `{fname}` | `{s_txt}` | `{l_txt}` | {note} |")
+                lines.append("")
+
+            lines.append(
+                f"- **SCH_Drc**：`passed={sch_drc.passed if sch_drc else None}` (`fatal={sch_drc.fatal_errors if sch_drc else '-'}, errors={sch_drc.errors if sch_drc else '-'}, warnings={sch_drc.warnings if sch_drc else '-'}`)"
+            )
+            if sch_drc and sch_drc.violations:
+                lines.extend(self._format_drc_violation_lines("SCH_Drc", sch_drc.violations))
+            lines.append(
+                f"- **PCB_Drc**：`passed={pcb_drc.passed if pcb_drc else None}` (`errors={pcb_drc.errors if pcb_drc else '-'}, warnings={pcb_drc.warnings if pcb_drc else '-'}`)"
+            )
+            if pcb_drc and pcb_drc.violations:
+                lines.extend(self._format_drc_violation_lines("PCB_Drc", pcb_drc.violations))
+            lines.append("")
 
         if boms is not None and (boms.sch_bom_rows or boms.pcb_bom_rows):
+            sch_qty = sum(int(r.get("Quantity") or 0) for r in boms.sch_bom_rows if str(r.get("Quantity") or "").isdigit())
+            pcb_qty = sum(int(r.get("Quantity") or 0) for r in boms.pcb_bom_rows if str(r.get("Quantity") or "").isdigit())
+            merged_notes = [
+                f"{r.get('Designator')} (Quantity={r.get('Quantity')}, {r.get('Manufacturer Part')})"
+                for r in boms.pcb_bom_rows
+                if str(r.get("Quantity") or "").isdigit() and int(r.get("Quantity") or "0") > 1
+            ]
+            merge_txt = f"；同料号合并行：{', '.join(merged_notes)}" if merged_notes else ""
             lines.extend(
                 [
                     "## 五、官方 BOM 导出抽样核验",
                     "",
-                    f"- **SCH BOM 行数**：`{len(boms.sch_bom_rows)}` | **PCB BOM 行数**：`{len(boms.pcb_bom_rows)}`",
+                    f"- **SCH BOM 行数**：`{len(boms.sch_bom_rows)}`（总位号 Quantity 合计 = `{sch_qty}`） | **PCB BOM 行数**：`{len(boms.pcb_bom_rows)}`（总位号 Quantity 合计 = `{pcb_qty}`{merge_txt}）",
                     "",
-                    "| Designator | Comment | Value | Manufacturer | Manufacturer Part | Supplier Part |",
-                    "| :--- | :--- | :--- | :--- | :--- | :--- |",
+                    "| Designator | Qty | Comment | Value | Manufacturer | Manufacturer Part | Supplier Part |",
+                    "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
                 ]
             )
             for row in boms.pcb_bom_rows:
                 lines.append(
-                    f"| {row.get('Designator', '')} | {row.get('Comment', '')} | {row.get('Value', '')} | "
+                    f"| {row.get('Designator', '')} | {row.get('Quantity', '')} | {row.get('Comment', '')} | {row.get('Value', '')} | "
                     f"{row.get('Manufacturer', '')} | {row.get('Manufacturer Part', '')} | {row.get('Supplier Part', '')} |"
                 )
             lines.append("")
 
         return lines
+
+    def _format_drc_violation_lines(self, label: str, violations: Sequence[Any]) -> list[str]:
+        out: list[str] = []
+        for item in violations:
+            if not isinstance(item, dict):
+                out.append(f"  - `{label}` 原始条目：`{item}`")
+                continue
+            rule = str(item.get("rule") or item.get("name") or "UNKNOWN")
+            vtype = str(item.get("type") or "info")
+            prims = item.get("primitives")
+            if isinstance(prims, list):
+                names = [
+                    f"{p.get('designator') + '.' if p.get('designator') else ''}{p.get('name') or p.get('primitiveId')}"
+                    for p in prims
+                    if isinstance(p, dict)
+                ]
+                out.append(f"  - `[{vtype}] {rule}`（涉及 `{len(prims)}` 处）：`{', '.join(names)}`")
+            else:
+                out.append(f"  - `[{vtype}] {rule}`：`{json.dumps(item, ensure_ascii=False)[:240]}`")
+        return out

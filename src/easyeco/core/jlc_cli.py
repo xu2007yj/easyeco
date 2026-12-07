@@ -162,6 +162,10 @@ class VerificationReport(BaseModel):
     project_path: str
     capabilities: CliCapabilities
     format_results: list[FormatValidateSummary] = Field(default_factory=list)
+    strict_format_results: list[FormatValidateSummary] = Field(default_factory=list)
+    strict_error_count: int = 0
+    known_upstream_error_count: int = 0
+    new_error_count: int = 0
     new_format_problems: list[dict[str, Any]] = Field(default_factory=list)
     sch_drc: DrcSummary | None = None
     pcb_drc: DrcSummary | None = None
@@ -645,14 +649,40 @@ class JlcCli:
             *(doc.path for doc in project.pcbs.values()),
         ]
         format_results: list[FormatValidateSummary] = []
+        strict_format_results: list[FormatValidateSummary] = []
         new_problems: list[dict[str, Any]] = []
+        strict_error_total = 0
+        known_upstream_total = 0
 
         for fpath in target_files:
             if not fpath.exists():
                 raise InvalidInputError(f"Project container missing during verify: {fpath}")
-            fres = self.format_validate(fpath, lenient=lenient_format)
-            format_results.append(fres)
             fname = fpath.name
+            strict_res = self.format_validate(fpath, lenient=False)
+            strict_format_results.append(strict_res)
+            strict_error_total += strict_res.error_count
+
+            if lenient_format and strict_res.error_count > 0:
+                fres = self.format_validate(fpath, lenient=True)
+            else:
+                fres = strict_res
+            format_results.append(fres)
+
+            for prob in strict_res.problems:
+                if str(prob.get("severity") or "") != "error":
+                    continue
+                key = (fname, str(prob.get("code") or ""), str(prob.get("id") or prob.get("docUuid") or ""))
+                # Count errors downgraded by --lenient true or explicitly in baseline as known upstream baseline.
+                still_error_in_effective = any(
+                    str(p.get("severity") or "") == "error"
+                    and (fname, str(p.get("code") or ""), str(p.get("id") or p.get("docUuid") or "")) == key
+                    for p in fres.problems
+                )
+                if not still_error_in_effective or (
+                    baseline_problem_keys is not None and key in baseline_problem_keys
+                ):
+                    known_upstream_total += 1
+
             for prob in fres.problems:
                 sev = str(prob.get("severity") or "")
                 key = (fname, str(prob.get("code") or ""), str(prob.get("id") or prob.get("docUuid") or ""))
@@ -695,6 +725,10 @@ class JlcCli:
             project_path=_posix_str(project.index_path),
             capabilities=caps,
             format_results=format_results,
+            strict_format_results=strict_format_results,
+            strict_error_count=strict_error_total,
+            known_upstream_error_count=known_upstream_total,
+            new_error_count=len(new_problems),
             new_format_problems=new_problems,
             sch_drc=sch_drc,
             pcb_drc=pcb_drc,

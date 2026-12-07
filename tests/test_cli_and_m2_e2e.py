@@ -17,7 +17,14 @@ from easyeco.agent.workflow import EasyECOWorkflow
 from easyeco.cli import app
 from easyeco.core.eprj_io import compute_dir_sha256
 from easyeco.core.exceptions import ExitCode, InvalidInputError, SafetyBlockedError, VerifyFailedError
-from easyeco.core.jlc_cli import CliCapabilities, DrcSummary, JlcCli, VerificationReport
+from easyeco.core.jlc_cli import (
+    BomExportResult,
+    CliCapabilities,
+    DrcSummary,
+    FormatValidateSummary,
+    JlcCli,
+    VerificationReport,
+)
 from easyeco.llm.adapter import LlmAdapter, LlmResponse, ProviderRegistry
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -241,16 +248,16 @@ def test_workflow_offline_e2e_case1_and_case2_with_reports(
 
     c2_plan = {
         "plan_id": "plan-case2",
-        "summary": "Remap U1 I2C pins 3/4 to spare pins 5/6.",
+        "summary": "Remap U1 I2C pins 20/1 to spare pins 16/17.",
         "risk_assessment": "LOW",
         "locked_constraints": [
             {"scope": "SUBCIRCUIT", "targets": protected, "reason": "Power & crystal locked"}
         ],
         "operations": [
-            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "3", "old_net": "I2C_SCL", "new_net": ""},
-            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "5", "old_net": None, "new_net": "I2C_SCL"},
-            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "4", "old_net": "I2C_SDA", "new_net": ""},
-            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "6", "old_net": None, "new_net": "I2C_SDA"},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "20", "old_net": "I2C_SCL", "new_net": ""},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "16", "old_net": None, "new_net": "I2C_SCL"},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "1", "old_net": "I2C_SDA", "new_net": ""},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "17", "old_net": None, "new_net": "I2C_SDA"},
         ],
     }
 
@@ -269,6 +276,10 @@ def test_workflow_offline_e2e_case1_and_case2_with_reports(
     c2_check = _load_verifier(CASE2_DIR).verify_case(c2_src, c2_out)
     assert c2_check["power_digest_unchanged"] is True
     assert c2_check["crystal_digest_unchanged"] is True
+    rep2_text = (c2_rep / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "前后网络拓扑变更明细 (`net_diffs`)" in rep2_text
+    assert "`I2C_SCL`" in rep2_text and "`U1.20`" in rep2_text and "`U1.16`" in rep2_text
+    assert "`C1, C2, J1, U2`" in rep2_text and "`C4, C5, Y1`" in rep2_text
 
 
 def test_workflow_safety_rollback_and_verify_failure_rollback(
@@ -359,6 +370,90 @@ def test_workflow_safety_rollback_and_verify_failure_rollback(
     empty_dir.mkdir()
     with pytest.raises(InvalidInputError):
         wf_fail.run(empty_dir, "Update C1", output_dir=tmp_path / "x", use_cli=False)
+
+
+def test_reporter_renders_strict_baseline_drc_details_and_bom_qty(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-offline-test-key")
+    reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
+    src = tmp_path / "c1_src"
+    out = tmp_path / "c1_out"
+    rep = tmp_path / "c1_rep"
+    shutil.copytree(CASE1_DIR / "project", src)
+
+    class _FakePassingCli(JlcCli):
+        def ensure_client_connected(self) -> CliCapabilities:
+            return CliCapabilities(available=True, executable="mock", bridge_connected=True)
+
+        def sync_pcb_changes(self, project_path: Path | str) -> bool:
+            return True
+
+        def verify_project(self, project_path: Path | str, **_kw: Any) -> VerificationReport:
+            return VerificationReport(
+                project_path=str(project_path),
+                capabilities=self.ensure_client_connected(),
+                strict_format_results=[
+                    FormatValidateSummary(file="P1.esch2", lenient=False, ok=True, error_count=0, warning_count=0),
+                    FormatValidateSummary(file="PCB1.epcb2", lenient=False, ok=False, error_count=5, warning_count=0),
+                ],
+                format_results=[
+                    FormatValidateSummary(file="P1.esch2", lenient=False, ok=True, error_count=0, warning_count=0),
+                    FormatValidateSummary(file="PCB1.epcb2", lenient=True, ok=True, error_count=0, warning_count=5),
+                ],
+                strict_error_count=5,
+                known_upstream_error_count=5,
+                new_error_count=0,
+                sch_drc=DrcSummary(
+                    passed=True,
+                    warnings=1,
+                    violations=[
+                        {
+                            "type": "warn",
+                            "rule": "ATTRMATCHCODE",
+                            "primitives": [{"name": "U2($1I4)"}, {"name": "C1($1I3)"}],
+                        }
+                    ],
+                ),
+                pcb_drc=DrcSummary(passed=True, errors=0, warnings=0),
+                passed=True,
+            )
+
+        def export_boms(self, project_path: Path | str) -> BomExportResult:
+            row_c = {
+                "No.": "1",
+                "Quantity": "2",
+                "Comment": "CAP_10uF_0603",
+                "Designator": "C1,C2",
+                "Footprint": "C0603",
+                "Value": "10uF",
+                "Manufacturer Part": "CL10A106KP8NNNC",
+                "Manufacturer": "Samsung",
+                "Supplier Part": "C19702",
+                "Supplier": "LCSC",
+            }
+            return BomExportResult(sch_bom_rows=[row_c], pcb_bom_rows=[row_c])
+
+    plan = {
+        "summary": "Replace U2 keeping position locked",
+        "operations": [
+            {
+                "op": "REPLACE_COMPONENT",
+                "refdes": "U2",
+                "new_mpn": "ME6211C33M5G-N",
+                "new_lcsc": "C82942",
+                "preserve_position": True,
+            }
+        ],
+    }
+    wf = EasyECOWorkflow(registry=reg, adapter=_mock_adapter(plan), cli=_FakePassingCli())
+    wf.run(src, "Replace U2", output_dir=out, report_dir=rep, position_locked_refs=["U2"], use_cli=True)
+
+    md = (rep / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "严格模式总错误数 = `5` | 上游已知基线错误数 = `5` | 本次改版新增错误数 = `0`" in md
+    assert "`[warn] ATTRMATCHCODE`" in md
+    assert "总位号 Quantity 合计 = `2`" in md
 
 
 @pytest.mark.live_llm

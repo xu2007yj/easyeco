@@ -19,7 +19,13 @@ from easyeco.core.dsl import (
 )
 from easyeco.core.eprj_io import SnapshotManager, load_project
 from easyeco.core.exceptions import InvalidInputError
-from easyeco.core.executor import EcoExecutor
+from easyeco.core.executor import (
+    EcoExecutor,
+    _ensure_trailing_pipes,
+    _parse_pad_net_id,
+    _pin_coords_lookup,
+    _strip_unlocked_signal_copper,
+)
 from easyeco.core.jlc_cli import JlcCli
 from easyeco.core.safety import SafetyGate
 from easyeco.core.topology import build_topology
@@ -75,7 +81,7 @@ def _case1_plan() -> EcoPlan:
 def _case2_plan() -> EcoPlan:
     return EcoPlan(
         plan_id="case2-test-plan",
-        summary="Remap U1 I2C_SCL (3->5) and I2C_SDA (4->6) while protecting power/crystal.",
+        summary="Remap U1 I2C_SCL (20->16) and I2C_SDA (1->17) while protecting power/crystal.",
         risk_assessment="LOW",
         locked_constraints=[
             LockedConstraint(
@@ -85,10 +91,10 @@ def _case2_plan() -> EcoPlan:
             )
         ],
         operations=[
-            RemapPinNetOp(refdes="U1", pin_number="3", old_net="I2C_SCL", new_net=""),
-            RemapPinNetOp(refdes="U1", pin_number="5", old_net=None, new_net="I2C_SCL"),
-            RemapPinNetOp(refdes="U1", pin_number="4", old_net="I2C_SDA", new_net=""),
-            RemapPinNetOp(refdes="U1", pin_number="6", old_net=None, new_net="I2C_SDA"),
+            RemapPinNetOp(refdes="U1", pin_number="20", old_net="I2C_SCL", new_net=""),
+            RemapPinNetOp(refdes="U1", pin_number="16", old_net=None, new_net="I2C_SCL"),
+            RemapPinNetOp(refdes="U1", pin_number="1", old_net="I2C_SDA", new_net=""),
+            RemapPinNetOp(refdes="U1", pin_number="17", old_net=None, new_net="I2C_SDA"),
         ],
     )
 
@@ -141,7 +147,7 @@ def test_executor_case2_offline_assertions(tmp_path: Path) -> None:
         summary = mod.verify_case(src, snap.work_dir)
         assert summary["power_digest_unchanged"] is True
         assert summary["crystal_digest_unchanged"] is True
-        assert summary["u1_i2c_pins"] == {"3": None, "4": None, "5": "I2C_SCL", "6": "I2C_SDA"}
+        assert summary["u1_i2c_pins"] == {"20": None, "1": None, "16": "I2C_SCL", "17": "I2C_SDA"}
     finally:
         snap.cleanup()
 
@@ -184,6 +190,151 @@ def test_executor_update_attr_and_add_passive_and_unknown_error(tmp_path: Path) 
                 operations=[UpdateComponentAttrOp(refdes="U999", attributes={"Value": "bad"})],
             ),
         )
+
+
+def test_executor_edge_branches_relabel_multipin_fallback_and_errors(tmp_path: Path) -> None:
+    # 1. Helper unit edge cases
+    assert _parse_pad_net_id("not-a-list") is None
+    assert _parse_pad_net_id("[broken") is None
+    assert _parse_pad_net_id('["NET","GND"]') is None
+    assert _parse_pad_net_id('["PAD_NET","cid","2","e2"]') == ("cid", "2")
+
+    pipe_dir = tmp_path / "pipes"
+    pipe_dir.mkdir()
+    epcb = pipe_dir / "PCB1.epcb2"
+    epcb.write_text('{"type":"DOCHEAD","ticket":1,"id":"h"}||{}\n', encoding="utf-8")
+    _ensure_trailing_pipes(pipe_dir)
+    assert epcb.read_text(encoding="utf-8").strip().endswith("|")
+
+    # 2. Missing resistor template in Case 1 raises InvalidInputError
+    c1_copy = tmp_path / "c1_no_res"
+    shutil.copytree(CASE1_DIR / "project", c1_copy)
+    with pytest.raises(InvalidInputError, match="no existing R\\* template"):
+        EcoExecutor().apply(
+            c1_copy,
+            EcoPlan(
+                summary="Add resistor without template",
+                operations=[
+                    AddPassiveOnNetOp(
+                        component_type="RESISTOR",
+                        value="10k",
+                        footprint="R0603",
+                        net_a="3V3",
+                        net_b="GND",
+                    )
+                ],
+            ),
+        )
+
+    # 3. Unknown refdes in REPLACE_COMPONENT & REMAP_PIN_NET + unknown pin lookup
+    g1 = build_topology(c1_copy)
+    assert _pin_coords_lookup(g1.components["U2"], "VIN")[0] == "1"
+    with pytest.raises(InvalidInputError, match="not found"):
+        _pin_coords_lookup(g1.components["U2"], "NONEXISTENT_PIN")
+
+    with pytest.raises(InvalidInputError):
+        EcoExecutor().apply(
+            c1_copy,
+            EcoPlan(
+                summary="Unknown replace",
+                operations=[ReplaceComponentOp(refdes="U999", new_mpn="X")],
+            ),
+        )
+    with pytest.raises(InvalidInputError):
+        EcoExecutor().apply(
+            c1_copy,
+            EcoPlan(
+                summary="Unknown remap",
+                operations=[RemapPinNetOp(refdes="U999", pin_number="1", new_net="Y")],
+            ),
+        )
+
+    # 4. In-place wire relabel + brand-new NET insertion + unlocked stub removal on Case 2
+    c2_copy = tmp_path / "c2_relabel"
+    shutil.copytree(CASE2_DIR / "project", c2_copy)
+    res_relabel = EcoExecutor().apply(
+        c2_copy,
+        EcoPlan(
+            summary="Relabel U3.3 directly to new I2C_ALT net",
+            operations=[
+                RemapPinNetOp(refdes="U3", pin_number="3", old_net="I2C_SDA", new_net="I2C_ALT")
+            ],
+        ),
+    )
+    assert res_relabel.after_topology.resolve_pin_net("U3", "3") == "I2C_ALT"
+    assert res_relabel.operations_applied[0]["relabelled_wire"] is not None
+
+    # 5. Multi-pin wire pullback + inserted SCH attrs + auto-numbered resistor fallback on blink_sample
+    blink_copy = tmp_path / "blink_edge"
+    shutil.copytree(BLINK_DIR, blink_copy)
+    # Inject a corrupted DeviceName string on R1 to verify graceful JSON fallback handling
+    blink_proj = load_project(blink_copy)
+    blink_sch = next(iter(blink_proj.sheets.values())).main_section
+    blink_pcb = next(iter(blink_proj.pcbs.values())).main_section
+    assert blink_sch is not None and blink_pcb is not None
+    r1_comp = build_topology(blink_copy).components["R1"]
+    for rec in blink_sch.records:
+        if rec.type == "COMPONENT" and rec.id in r1_comp.sch_records:
+            rec.body.setdefault("attrs", {})["DeviceName"] = "{corrupt"
+    for rec in blink_pcb.records:
+        if rec.type == "COMPONENT" and rec.id == r1_comp.pcb_record_id:
+            rec.body.setdefault("attrs", {})["DeviceName"] = "{corrupt"
+    blink_proj.save_all()
+
+    res_blink = EcoExecutor().apply(
+        blink_copy,
+        EcoPlan(
+            summary="Insert missing attrs, detach multi-pin wire on blink, and auto-number resistor",
+            operations=[
+                UpdateComponentAttrOp(
+                    refdes="R1",
+                    attributes={"Name": "RES_CUSTOM", "Tolerance": "1%", "Manufacturer": "YAGEO"},
+                ),
+                RemapPinNetOp(refdes="D1", pin_number="1", new_net=""),
+                AddPassiveOnNetOp(
+                    component_type="RESISTOR",
+                    value="4.7k",
+                    footprint="R0805",
+                    net_a="CTRL",
+                    net_b="GND",
+                ),
+            ],
+        ),
+    )
+    assert res_blink.after_topology.resolve_pin_net("D1", "1") is None
+    assert "R2" in res_blink.added_components
+    assert res_blink.after_topology.get_component("R2").value == "4.7k"
+    assert _strip_unlocked_signal_copper(load_project(blink_copy), ["3V3", "GND"]) == 0
+
+    # 6. Mocked CLI sync + selective autoroute path
+    class _FakeCli(JlcCli):
+        def sync_pcb_changes(self, project_path: Path | str) -> bool:
+            return True
+
+        def invoke(self, session_id: str, js_code: str, *, timeout_ms: int = 30000) -> dict[str, Any]:
+            assert "I2C_ALT" in js_code
+            return {"routed": True, "result": {"failedNets": []}}
+
+        def open_session(self, index_path: Path | str, *, headless: bool = True) -> str:
+            return "mock-sid"
+
+        def close_session(self, session_id: str, *, destroy: bool = True) -> None:
+            return None
+
+    c2_cli_mock = tmp_path / "c2_mock_cli"
+    shutil.copytree(CASE2_DIR / "project", c2_cli_mock)
+    res_mock_cli = EcoExecutor().apply(
+        c2_cli_mock,
+        EcoPlan(
+            summary="Remap U3.3 with mocked CLI reroute",
+            operations=[RemapPinNetOp(refdes="U3", pin_number="3", old_net="I2C_SDA", new_net="I2C_ALT")],
+        ),
+        cli=_FakeCli(),
+        sync_pcb_via_cli=True,
+        reroute_remapped_nets=True,
+    )
+    assert res_mock_cli.cli_synced is True
+    assert res_mock_cli.pcb_rerouted is True
 
 
 @pytest.mark.live_cli
