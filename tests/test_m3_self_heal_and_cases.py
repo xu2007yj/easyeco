@@ -720,3 +720,29 @@ def test_lcsc_catalog_validation_and_hallucination_self_heal(
     assert res.execution.after_topology.get_component("C3").lcsc_part == "C14663"
     assert len(captured) == 2
     assert "C14663" in captured[1]["messages"][-1]["content"]
+
+
+def test_html_svg_renders_all_board_components_across_all_cases() -> None:
+    from easyeco.agent.html_report import _render_inline_pcb_svg
+    from easyeco.core.topology import build_topology
+
+    for rel in (
+        "cases/case1_ldo_replace/project",
+        "cases/case2_i2c_remap/project",
+        "cases/case3_dfm_strict/project",
+        "cases/case4_safety_and_faults/case4a_project",
+    ):
+        g = build_topology(REPO_ROOT / rel)
+        svg = _render_inline_pcb_svg(
+            g,
+            diff_data={"component_diffs": {}, "net_diffs": {}},
+            position_locked_refs=[],
+            protected_subcircuit_refs=[],
+            status="COMMITTED",
+        )
+        rendered_refs = sorted(re.findall(r'data-refdes="([^"]+)"', svg))
+        expected_refs = sorted(g.components.keys())
+        assert rendered_refs == expected_refs, f"{rel}: {rendered_refs} != {expected_refs}"
+        for ref in expected_refs:
+            assert f">{ref}<" in svg
+        assert 'viewBox="0 0 ' in svg

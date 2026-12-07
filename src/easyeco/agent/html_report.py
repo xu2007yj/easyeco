@@ -184,11 +184,19 @@ def _render_inline_pcb_svg(
                 )
 
     # Draw component footprints + badges + highlighted changed pads.
+    placed_svg_pts: list[tuple[float, float]] = []
     for ref, comp in sorted(graph.components.items()):
         xy = comp_positions.get(ref)
         if xy is None:
             continue
         cx, cy = tx(xy[0]), ty(xy[1])
+        # De-conflict near-identical SVG coordinates so overlapping components remain legible.
+        for px, py in placed_svg_pts:
+            if abs(cx - px) < 18.0 and abs(cy - py) < 14.0:
+                cy += 24.0
+        cx = max(46.0, min(w - 46.0, cx))
+        cy = max(58.0, min(h - 46.0, cy))
+        placed_svg_pts.append((cx, cy))
         is_added = ref in added_set
         is_mod = ref in modified_set
         is_lock = ref in locked_set or ref in protected_set
@@ -218,7 +226,7 @@ def _render_inline_pcb_svg(
             f"PCB=({xy[0]:.1f}, {xy[1]:.1f}, {comp.pcb_angle:.0f}deg, {layer_str})"
         )
         svg_parts.append(
-            f'<g><title>{_esc(tip)}</title>'
+            f'<g class="pcb-comp" data-refdes="{_esc(ref)}"><title>{_esc(tip)}</title>'
             f'<rect x="{cx - bw / 2:.1f}" y="{cy - bh / 2:.1f}" width="{bw}" height="{bh}" '
             f'rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.8"/>'
             f'<text x="{cx:.1f}" y="{cy + 3.5:.1f}" text-anchor="middle" fill="{text_col}" '

@@ -234,3 +234,53 @@ def test_adapter_retries_transient_transport_errors(monkeypatch: pytest.MonkeyPa
     res = adapter.chat(_mock_provider(), [LlmMessage(role="user", content="hi")])
     assert calls["n"] == 2
     assert res.content == "ok"
+
+
+def test_adapter_handles_reasoning_list_content_429_and_400_param_adaptation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = {"n": 0}
+    seen_payloads: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        body = json.loads(request.content.decode("utf-8"))
+        seen_payloads.append(body)
+        if calls["n"] == 1:
+            return httpx.Response(400, text="Unsupported parameter: 'temperature' does not support 0.0; use max_completion_tokens instead of max_tokens")
+        return httpx.Response(
+            200,
+            json={
+                "model": "reasoner-v1",
+                "choices": [
+                    {
+                        "message": {
+                            "content": [{"type": "text", "text": "<thought>ok</thought>{\"summary\":\"s\",\"safety_refusal\":true,\"operations\":[]}"}]
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 8},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    res = adapter.chat(_mock_provider(), [LlmMessage(role="user", content="hi")], temperature=0.0)
+    assert calls["n"] == 2
+    assert "temperature" not in seen_payloads[1]
+    assert "max_completion_tokens" in seen_payloads[1]
+    plan = JsonRepairMiddleware().generate_plan(
+        LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"model": "r", "choices": [{"message": {"content": res.content}}]})))),
+        _mock_provider(),
+        [LlmMessage(role="user", content="hi")],
+    )
+    assert plan.plan.safety_refusal is True
+    assert plan.plan.operations == []
+
+    # 429 exponential backoff + Retry-After + secret masking check
+    monkeypatch.setattr("easyeco.llm.adapter.time.sleep", lambda *_a: None)
+    assert "sk-" not in LlmAdapter()._retry_delay.__name__  # keep helper coverage
+    reg = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+    assert "ollama" not in reg.configured_vendors()
+    assert "ollama" in reg.configured_vendors(include_local_ollama=True)

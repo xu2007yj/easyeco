@@ -22,17 +22,28 @@ __all__ = [
     "ProviderRegistry",
     "ResolvedProvider",
     "load_dotenv_if_present",
+    "redact_secrets",
 ]
 
-_SECRET_MASK_RE = re.compile(r"(Bearer\s+|key=|x-api-key['\"]?\s*:\s*['\"]?)([^\s&'\"]+)", re.IGNORECASE)
+_SECRET_MASK_RE = re.compile(
+    r"(Bearer\s+|key=|x-api-key['\"]?\s*:\s*['\"]?|sk-|AIza[0-9A-Za-z_-]{10,}|bce-v3/[0-9A-Za-z_/-]+)(\S*)",
+    re.IGNORECASE,
+)
 
 
-def _redact_secrets(text: str, known_secrets: Sequence[str] = ()) -> str:
-    masked = _SECRET_MASK_RE.sub(r"\1[REDACTED]", text)
+def redact_secrets(text: str, known_secrets: Sequence[str] = ()) -> str:
+    """Mask bearer headers, known key strings, and common API key token patterns."""
+    masked = _SECRET_MASK_RE.sub(
+        lambda m: f"{m.group(1)}[REDACTED]" if m.group(1).lower().startswith(("bearer", "key=", "x-api-key")) else "[REDACTED]",
+        text,
+    )
     for sec in known_secrets:
         if sec and len(sec) >= 6 and sec in masked:
             masked = masked.replace(sec, "[REDACTED]")
     return masked
+
+
+_redact_secrets = redact_secrets
 
 
 def load_dotenv_if_present(env_path: Path | str | None = None) -> Path | None:
@@ -75,6 +86,11 @@ class ProviderConfig(BaseModel):
     api_key_env: str
     default_model: str
     supports_json_mode: bool = False
+    chat_path: str = "/chat/completions"
+    extra_headers: dict[str, str] = Field(default_factory=dict)
+    omit_temperature: bool = False
+    default_temperature: float | None = None
+    max_tokens_cap: int | None = None
 
 
 class ResolvedProvider(BaseModel):
@@ -86,6 +102,11 @@ class ResolvedProvider(BaseModel):
     api_key: str
     model: str
     supports_json_mode: bool = False
+    chat_path: str = "/chat/completions"
+    extra_headers: dict[str, str] = Field(default_factory=dict)
+    omit_temperature: bool = False
+    default_temperature: float | None = None
+    max_tokens_cap: int | None = None
 
 
 class LlmMessage(BaseModel):
@@ -139,13 +160,20 @@ class ProviderRegistry:
     def list_vendors(self) -> list[str]:
         return sorted(self.providers.keys())
 
-    def configured_vendors(self) -> list[str]:
+    def configured_vendors(self, *, include_local_ollama: bool = False) -> list[str]:
         load_dotenv_if_present()
-        return [
-            name
-            for name, cfg in sorted(self.providers.items())
-            if cfg.vendor == "ollama" or bool(os.environ.get(cfg.api_key_env, "").strip())
-        ]
+        out: list[str] = []
+        for name, cfg in sorted(self.providers.items()):
+            if cfg.vendor == "ollama":
+                has_explicit_ollama = bool(
+                    os.environ.get(cfg.api_key_env, "").strip()
+                    or (cfg.base_url_env and os.environ.get(cfg.base_url_env, "").strip())
+                )
+                if include_local_ollama or has_explicit_ollama:
+                    out.append(name)
+            elif os.environ.get(cfg.api_key_env, "").strip():
+                out.append(name)
+        return out
 
     def resolve(
         self,
@@ -195,6 +223,11 @@ class ProviderRegistry:
             api_key=resolved_key,
             model=resolved_model,
             supports_json_mode=cfg.supports_json_mode,
+            chat_path=cfg.chat_path,
+            extra_headers=dict(cfg.extra_headers),
+            omit_temperature=cfg.omit_temperature,
+            default_temperature=cfg.default_temperature,
+            max_tokens_cap=cfg.max_tokens_cap,
         )
 
 
@@ -205,12 +238,41 @@ class LlmAdapter:
         self,
         *,
         client: httpx.Client | None = None,
-        timeout_s: float = 60.0,
-        max_transport_retries: int = 2,
+        timeout_s: float = 90.0,
+        max_transport_retries: int = 3,
     ) -> None:
         self._external_client = client
         self._timeout_s = timeout_s
         self._max_transport_retries = max(0, int(max_transport_retries))
+
+    @staticmethod
+    def _retry_delay(resp: httpx.Response | None, attempt: int) -> float:
+        if resp is not None:
+            ra = (resp.headers.get("retry-after") or "").strip()
+            if ra:
+                try:
+                    return min(15.0, max(0.5, float(ra)))
+                except ValueError:
+                    pass
+        return min(8.0, 0.75 * (2**attempt))
+
+    @staticmethod
+    def _adapt_openai_bad_request(payload: dict[str, Any], body: str) -> bool:
+        """Mutate OpenAI-compat payload if upstream rejects `temperature` or `max_tokens`; return True if changed."""
+        low = body.lower()
+        changed = False
+        if "temperature" in payload and "temperature" in low and (
+            "unsupported" in low or "does not support" in low or "only 1" in low or "invalid" in low
+        ):
+            if "only 1" in low or "1.0" in low:
+                payload["temperature"] = 1.0
+            else:
+                payload.pop("temperature", None)
+            changed = True
+        if "max_tokens" in payload and "max_completion_tokens" in low:
+            payload["max_completion_tokens"] = payload.pop("max_tokens")
+            changed = True
+        return changed
 
     def chat(
         self,
@@ -222,20 +284,27 @@ class LlmAdapter:
     ) -> LlmResponse:
         """Execute a single chat completion against `provider` and return normalized telemetry."""
         t0 = time.perf_counter()
+        eff_max_tokens = min(max_tokens, provider.max_tokens_cap) if provider.max_tokens_cap else max_tokens
+        eff_temp = provider.default_temperature if provider.default_temperature is not None else temperature
         url, headers, payload = self._build_request(
-            provider, messages, temperature=temperature, max_tokens=max_tokens
+            provider, messages, temperature=eff_temp, max_tokens=eff_max_tokens
         )
 
         own_client = self._external_client is None
-        retries = self._max_transport_retries if own_client else 0
+        retries = self._max_transport_retries if own_client else 1
         data: dict[str, Any] | None = None
+        adapted_400 = False
         for attempt in range(retries + 1):
             client = self._external_client or httpx.Client(timeout=self._timeout_s)
             try:
                 resp = client.post(url, headers=headers, json=payload)
                 if resp.status_code in (429, 502, 503, 504) and attempt < retries:
-                    time.sleep(0.5 * (attempt + 1))
+                    time.sleep(self._retry_delay(resp, attempt))
                     continue
+                if resp.status_code == 400 and not adapted_400 and provider.protocol == "openai_compat":
+                    if self._adapt_openai_bad_request(payload, resp.text):
+                        adapted_400 = True
+                        continue
                 if resp.status_code >= 400:
                     body_preview = _redact_secrets(resp.text[:500], [provider.api_key])
                     raise EasyECOError(
@@ -244,8 +313,8 @@ class LlmAdapter:
                 data = resp.json()
                 break
             except httpx.HTTPError as exc:
-                if attempt < retries:
-                    time.sleep(0.5 * (attempt + 1))
+                if attempt < retries and own_client:
+                    time.sleep(self._retry_delay(None, attempt))
                     continue
                 msg = _redact_secrets(str(exc), [provider.api_key])
                 raise EasyECOError(
@@ -268,17 +337,20 @@ class LlmAdapter:
         max_tokens: int,
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         if provider.protocol == "openai_compat":
-            url = f"{provider.base_url}/chat/completions"
+            path = provider.chat_path if provider.chat_path.startswith("/") else f"/{provider.chat_path}"
+            url = f"{provider.base_url}{path}"
             headers = {
                 "Authorization": f"Bearer {provider.api_key}",
                 "Content-Type": "application/json",
+                **provider.extra_headers,
             }
             payload: dict[str, Any] = {
                 "model": provider.model,
                 "messages": [{"role": m.role, "content": m.content} for m in messages],
-                "temperature": temperature,
                 "max_tokens": max_tokens,
             }
+            if not provider.omit_temperature:
+                payload["temperature"] = temperature
             return url, headers, payload
 
         if provider.protocol == "anthropic":
@@ -338,9 +410,19 @@ class LlmAdapter:
                     f"Empty choices in response from vendor '{provider.vendor}'",
                 )
             msg = choices[0].get("message") or {}
-            content = msg.get("content")
-            if not isinstance(content, str) or not content.strip():
-                content = str(msg.get("reasoning_content") or "")
+            raw_content = msg.get("content")
+            if isinstance(raw_content, list):
+                content = "\n".join(
+                    str(part.get("text") or "")
+                    for part in raw_content
+                    if isinstance(part, dict)
+                )
+            elif isinstance(raw_content, str):
+                content = raw_content
+            else:
+                content = ""
+            if not content.strip():
+                content = str(msg.get("reasoning_content") or msg.get("reasoning") or "")
             usage = data.get("usage") or {}
             pt = int(usage.get("prompt_tokens") or 0)
             ct = int(usage.get("completion_tokens") or 0)
