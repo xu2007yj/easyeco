@@ -42,12 +42,13 @@ def test_authentic_m1_roundtrip_modify_verify_and_rollback(tmp_path: Path) -> No
     r1_before = before_graph.get_component("R1")
     assert r1_before is not None
 
-    # Record pre-existing template format baseline keys (e.g. A4 titleblock image blob)
+    # Confirm blink_sample passes format validate with 0 errors
     src_loaded = load_project(src_proj_dir)
     baseline_format = [
         cli.format_validate(doc.path, lenient=True)
         for doc in [*src_loaded.schematics.values(), *src_loaded.sheets.values(), *src_loaded.pcbs.values()]
     ]
+    assert all(f.ok and f.error_count == 0 for f in baseline_format)
     baseline_keys = extract_problem_keys(baseline_format)
 
     # 2. Create atomic snapshot & verify isolation

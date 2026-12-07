@@ -1,0 +1,165 @@
+# EasyECO LLM Vendor Matrix (zero secrets stored here; API keys resolved from env / .env)
+default_vendor: xiaomi
+
+providers:
+  xiaomi:
+    vendor: xiaomi
+    protocol: openai_compat
+    base_url: https://api.xiaomimimo.com/v1
+    base_url_env: XIAOMI_BASE_URL
+    api_key_env: XIAOMI_API_KEY
+    default_model: mimo-v2.6-flash
+    supports_json_mode: false
+
+  wasu:
+    vendor: wasu
+    protocol: openai_compat
+    base_url: https://token.wasu.cn/v1
+    base_url_env: WASU_BASE_URL
+    api_key_env: WASU_API_KEY
+    default_model: deepseek-v4-flash
+    supports_json_mode: false
+
+  openai:
+    vendor: openai
+    protocol: openai_compat
+    base_url: https://api.openai.com/v1
+    base_url_env: OPENAI_BASE_URL
+    api_key_env: OPENAI_API_KEY
+    default_model: gpt-4o-mini
+    supports_json_mode: true
+
+  anthropic:
+    vendor: anthropic
+    protocol: anthropic
+    base_url: https://api.anthropic.com/v1
+    base_url_env: ANTHROPIC_BASE_URL
+    api_key_env: ANTHROPIC_API_KEY
+    default_model: claude-3-5-sonnet-latest
+    supports_json_mode: false
+
+  gemini:
+    vendor: gemini
+    protocol: gemini
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    base_url_env: GEMINI_BASE_URL
+    api_key_env: GEMINI_API_KEY
+    default_model: gemini-2.5-flash
+    supports_json_mode: false
+
+  deepseek:
+    vendor: deepseek
+    protocol: openai_compat
+    base_url: https://api.deepseek.com/v1
+    base_url_env: DEEPSEEK_BASE_URL
+    api_key_env: DEEPSEEK_API_KEY
+    default_model: deepseek-chat
+    supports_json_mode: false
+
+  qwen:
+    vendor: qwen
+    protocol: openai_compat
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    base_url_env: DASHSCOPE_BASE_URL
+    api_key_env: DASHSCOPE_API_KEY
+    default_model: qwen-plus
+    supports_json_mode: false
+
+  zhipu:
+    vendor: zhipu
+    protocol: openai_compat
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    base_url_env: ZHIPU_BASE_URL
+    api_key_env: ZHIPU_API_KEY
+    default_model: glm-4-plus
+    supports_json_mode: false
+
+  moonshot:
+    vendor: moonshot
+    protocol: openai_compat
+    base_url: https://api.moonshot.cn/v1
+    base_url_env: MOONSHOT_BASE_URL
+    api_key_env: MOONSHOT_API_KEY
+    default_model: moonshot-v1-8k
+    supports_json_mode: false
+
+  volcengine:
+    vendor: volcengine
+    protocol: openai_compat
+    base_url: https://ark.cn-beijing.volces.com/api/v3
+    base_url_env: ARK_BASE_URL
+    api_key_env: ARK_API_KEY
+    default_model: doubao-1-5-pro-32k-250115
+    supports_json_mode: false
+
+  minimax:
+    vendor: minimax
+    protocol: openai_compat
+    base_url: https://api.minimax.chat/v1
+    base_url_env: MINIMAX_BASE_URL
+    api_key_env: MINIMAX_API_KEY
+    default_model: MiniMax-Text-01
+    supports_json_mode: false
+
+  hunyuan:
+    vendor: hunyuan
+    protocol: openai_compat
+    base_url: https://api.hunyuan.cloud.tencent.com/v1
+    base_url_env: HUNYUAN_BASE_URL
+    api_key_env: HUNYUAN_API_KEY
+    default_model: hunyuan-turbos-latest
+    supports_json_mode: false
+
+  baidu:
+    vendor: baidu
+    protocol: openai_compat
+    base_url: https://qianfan.baidubce.com/v2
+    base_url_env: QIANFAN_BASE_URL
+    api_key_env: QIANFAN_API_KEY
+    default_model: ernie-4.0-turbo-8k
+    supports_json_mode: false
+
+  stepfun:
+    vendor: stepfun
+    protocol: openai_compat
+    base_url: https://api.stepfun.com/v1
+    base_url_env: STEPFUN_BASE_URL
+    api_key_env: STEPFUN_API_KEY
+    default_model: step-2-16k
+    supports_json_mode: false
+
+  xai:
+    vendor: xai
+    protocol: openai_compat
+    base_url: https://api.x.ai/v1
+    base_url_env: XAI_BASE_URL
+    api_key_env: XAI_API_KEY
+    default_model: grok-2-latest
+    supports_json_mode: false
+
+  groq:
+    vendor: groq
+    protocol: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    base_url_env: GROQ_BASE_URL
+    api_key_env: GROQ_API_KEY
+    default_model: llama-3.3-70b-versatile
+    supports_json_mode: false
+
+  mistral:
+    vendor: mistral
+    protocol: openai_compat
+    base_url: https://api.mistral.ai/v1
+    base_url_env: MISTRAL_BASE_URL
+    api_key_env: MISTRAL_API_KEY
+    default_model: mistral-large-latest
+    supports_json_mode: false
+
+  ollama:
+    vendor: ollama
+    protocol: openai_compat
+    base_url: http://localhost:11434/v1
+    base_url_env: OLLAMA_BASE_URL
+    api_key_env: OLLAMA_API_KEY
+    default_model: qwen2.5:14b
+    supports_json_mode: false

@@ -1,0 +1,36 @@
+case_id: case2_i2c_remap
+title: Remap STM32G030F6P6 (TSSOP-20) I2C_SCL/I2C_SDA from PB6/PB7 (pins 20/1) to PA11/PA12 (pins 16/17)
+category: normal_pin_remap
+project_dir: project
+instruction: >
+  将主控 MCU U1 (STM32G030F6P6, TSSOP-20) 的 I2C_SCL 与 I2C_SDA 信号从当前 I2C1 引脚
+  20 (PB3_PB4_PB5_PB6_I2C1_SCL) / 1 (PB7_PB8_I2C1_SDA) 重映射到备用硬件 I2C2 引脚
+  16 (PA11_PA9_I2C2_SCL) / 17 (PA12_PA10_I2C2_SDA)，保持旧引脚 20 与 1 悬空断开，
+  同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。
+  严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与 32.768kHz 晶振子电路 (Y1, C4, C5)。
+constraints:
+  position_locked_refs:
+    - J1
+    - U2
+    - C1
+    - C2
+    - Y1
+    - C4
+    - C5
+  protected_subcircuit_refs:
+    - J1
+    - U2
+    - C1
+    - C2
+    - Y1
+    - C4
+    - C5
+target:
+  refdes: U1
+  remaps:
+    - old_pin: "20"
+      new_pin: "16"
+      net_name: I2C_SCL
+    - old_pin: "1"
+      new_pin: "17"
+      net_name: I2C_SDA

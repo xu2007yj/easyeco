@@ -1,0 +1,205 @@
+"""Unit tests for vendor-agnostic LLM adapter and JSON repair middleware."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from easyeco.core.exceptions import EasyECOError, InvalidInputError
+from easyeco.llm.adapter import (
+    LlmAdapter,
+    LlmMessage,
+    ProviderRegistry,
+    ResolvedProvider,
+)
+from easyeco.llm.repair import JsonRepairMiddleware, extract_json_text
+
+
+def _mock_provider(protocol: str = "openai_compat", vendor: str = "xiaomi") -> ResolvedProvider:
+    return ResolvedProvider(
+        vendor=vendor,
+        protocol=protocol,  # type: ignore[arg-type]
+        base_url="https://mock.llm.local/v1",
+        api_key="dummy-test-key",
+        model="mock-model-v1",
+    )
+
+
+def test_provider_registry_loads_14_plus_vendors_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    registry = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
+    vendors = registry.list_vendors()
+    assert len(vendors) >= 15
+    for name in ("xiaomi", "wasu", "openai", "anthropic", "gemini", "deepseek", "qwen", "zhipu"):
+        assert name in vendors
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-deepseek-key")
+    resolved = registry.resolve("deepseek", model="deepseek-reasoner")
+    assert resolved.vendor == "deepseek"
+    assert resolved.model == "deepseek-reasoner"
+    assert resolved.api_key == "dummy-deepseek-key"
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr("easyeco.llm.adapter.load_dotenv_if_present", lambda *a, **k: None)
+    with pytest.raises(InvalidInputError, match="OPENAI_API_KEY"):
+        registry.resolve("openai")
+
+
+def test_adapter_supports_openai_anthropic_gemini_and_redacts_errors() -> None:
+    def openai_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["Authorization"] == "Bearer dummy-test-key"
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-1",
+                "model": "mimo-v2.6-flash-202604",
+                "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(openai_handler)))
+    res = adapter.chat(_mock_provider("openai_compat"), [LlmMessage(role="user", content="hi")])
+    assert res.model == "mimo-v2.6-flash-202604"
+    assert res.total_tokens == 18
+
+    def anthropic_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["x-api-key"] == "dummy-test-key"
+        body = json.loads(request.content)
+        assert body["system"] == "sys"
+        return httpx.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "model": "claude-3-5-sonnet-20241022",
+                "content": [{"type": "text", "text": '{"hello":1}'}],
+                "usage": {"input_tokens": 10, "output_tokens": 5},
+                "stop_reason": "end_turn",
+            },
+        )
+
+    adapter_a = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(anthropic_handler)))
+    res_a = adapter_a.chat(
+        _mock_provider("anthropic", "anthropic"),
+        [LlmMessage(role="system", content="sys"), LlmMessage(role="user", content="hi")],
+    )
+    assert res_a.content == '{"hello":1}'
+    assert res_a.total_tokens == 15
+
+    def gemini_handler(request: httpx.Request) -> httpx.Response:
+        assert "key=dummy-test-key" in str(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "modelVersion": "gemini-2.5-flash-001",
+                "candidates": [{"content": {"parts": [{"text": "gem"}]}, "finishReason": "STOP"}],
+                "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 4, "totalTokenCount": 13},
+            },
+        )
+
+    adapter_g = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(gemini_handler)))
+    res_g = adapter_g.chat(
+        _mock_provider("gemini", "gemini"),
+        [LlmMessage(role="user", content="hi")],
+    )
+    assert res_g.model == "gemini-2.5-flash-001"
+    assert res_g.total_tokens == 13
+
+    def err_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text="Bad key Bearer dummy-test-key rejected")
+
+    adapter_err = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(err_handler)))
+    with pytest.raises(EasyECOError) as exc_info:
+        adapter_err.chat(_mock_provider(), [LlmMessage(role="user", content="hi")])
+    assert "dummy-test-key" not in str(exc_info.value)
+
+
+def test_extract_json_and_repair_middleware_recovers_after_schema_error() -> None:
+    wrapped = "<think>let me analyze {broken}</think>\nHere is the plan:\n```json\n{\"summary\":\"x\",\"operations\":[{\"op\":\"UPDATE_COMPONENT_ATTR\",\"refdes\":\"R1\",\"attributes\":{\"Value\":\"10k\"}}]}\n```\nDone."
+    extracted = extract_json_text(wrapped)
+    assert json.loads(extracted)["summary"] == "x"
+
+    calls = 0
+
+    def repair_transport(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        req_body = json.loads(request.content)
+        if calls == 1:
+            # Missing operations / bad extra key
+            text = '{"summary": "oops", "unexpected": true}'
+        else:
+            last_msg = req_body["messages"][-1]["content"]
+            assert "Schema validation error" in last_msg
+            text = json.dumps(
+                {
+                    "summary": "Fixed plan",
+                    "operations": [
+                        {
+                            "op": "REPLACE_COMPONENT",
+                            "refdes": "U2",
+                            "new_mpn": "ME6211C33M5G-N",
+                            "new_lcsc": "C82942",
+                        }
+                    ],
+                }
+            )
+        return httpx.Response(
+            200,
+            json={
+                "model": "mock-model-v1",
+                "choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(repair_transport)))
+    result = JsonRepairMiddleware(max_repairs=2).generate_plan(
+        adapter,
+        _mock_provider(),
+        [LlmMessage(role="user", content="Replace U2")],
+    )
+    assert result.attempts == 2
+    assert result.repaired is True
+    assert result.total_tokens == 300
+    assert result.plan.operations[0].refdes == "U2"
+
+
+def test_repair_middleware_fails_after_exhausting_retries() -> None:
+    def always_bad(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "model": "mock-model-v1",
+                "choices": [{"message": {"role": "assistant", "content": "not json at all"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(always_bad)))
+    with pytest.raises(InvalidInputError, match="after 3 attempt"):
+        JsonRepairMiddleware(max_repairs=2).generate_plan(
+            adapter,
+            _mock_provider(),
+            [LlmMessage(role="user", content="bad")],
+        )
+
+
+def test_extract_json_balanced_braces_escaped_strings_and_bad_fence() -> None:
+    prose = (
+        'Sure! First broken {bad json}.\n'
+        '```json\nnot valid {\n```\n'
+        'Now the real answer: {"summary": "Quote \\"ok\\" and \\\\brace {x}", '
+        '"operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "R1", "attributes": {"Value": "1k"}}]} end.'
+    )
+    out = extract_json_text(prose)
+    parsed = json.loads(out)
+    assert parsed["summary"].startswith('Quote "ok"')
+
+    with pytest.raises(InvalidInputError, match="empty"):
+        extract_json_text("<think>only thinking</think>   ")
+
+    with pytest.raises(InvalidInputError, match="Failed to extract"):
+        extract_json_text("plain text without json")
