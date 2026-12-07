@@ -426,21 +426,44 @@ def _apply_remap_sch(
     }
 
 
+def _board_pad_coord(comp: ComponentNode, pad_num: str) -> tuple[float, float] | None:
+    """Transform a footprint-local PadNode coordinate into board coordinates."""
+    pad = comp.pads.get(pad_num)
+    if pad is None or pad.x is None or pad.y is None or comp.pcb_x is None or comp.pcb_y is None:
+        return None
+    rad = math.radians(comp.pcb_angle or 0.0)
+    cos_a, sin_a = math.cos(rad), math.sin(rad)
+    bx = float(comp.pcb_x) + (float(pad.x) * cos_a - float(pad.y) * sin_a)
+    by = float(comp.pcb_y) + (float(pad.x) * sin_a + float(pad.y) * cos_a)
+    return (bx, by)
+
+
 def _apply_remap_pcb(
     proj: Any,
+    graph: CircuitTopologyGraph,
     comp: ComponentNode,
     pin_num: str,
     old_net: str | None,
     new_net: str,
 ) -> dict[str, Any]:
     if not comp.pcb_record_id:
-        return {"pcb_pad_updated": False}
+        return {"pcb_pad_updated": False, "removed_old_pad_stubs": 0, "removed_old_vias": 0}
 
     pad_net_updated = False
     removed_stubs = 0
-    pad_info = comp.pads.get(pin_num)
-    pad_x = pad_info.x if pad_info else None
-    pad_y = pad_info.y if pad_info else None
+    removed_vias = 0
+    board_pad = _board_pad_coord(comp, pin_num)
+
+    remaining_pad_coords: list[tuple[float, float]] = []
+    if old_net:
+        for other_ref, other_comp in graph.components.items():
+            for other_pnum, other_pad in other_comp.pads.items():
+                if other_ref == comp.refdes and other_pnum == pin_num:
+                    continue
+                if other_pad.net == old_net:
+                    coord = _board_pad_coord(other_comp, other_pnum)
+                    if coord is not None:
+                        remaining_pad_coords.append(coord)
 
     for pcb_doc in proj.pcbs.values():
         sec = pcb_doc.main_section
@@ -470,9 +493,12 @@ def _apply_remap_pcb(
                     )
                 )
 
-        # Clean unlocked copper lines touching the detached old pad to avoid Clearance Error.
-        if old_net and pad_x is not None and pad_y is not None:
-            kept: list[Record] = []
+        # Clean unlocked copper lines & dead branch chains exclusively feeding the detached pad.
+        if old_net and board_pad is not None:
+            pad_x, pad_y = board_pad
+            dropped_ids: set[int] = set()
+
+            # Step 1: Drop unlocked segments on `old_net` terminating directly at detached board pad.
             for rec in sec.records:
                 if (
                     rec.type == "LINE"
@@ -483,17 +509,110 @@ def _apply_remap_pcb(
                     sy = float(rec.body.get("startY", 0.0))
                     ex = float(rec.body.get("endX", 0.0))
                     ey = float(rec.body.get("endY", 0.0))
-                    if _points_close(sx, sy, pad_x, pad_y, tol=2.0) or _points_close(
-                        ex, ey, pad_x, pad_y, tol=2.0
+                    if _points_close(sx, sy, pad_x, pad_y, tol=4.0) or _points_close(
+                        ex, ey, pad_x, pad_y, tol=4.0
                     ):
+                        dropped_ids.add(id(rec))
                         removed_stubs += 1
-                        continue
-                kept.append(rec)
-            sec.records = kept
+
+            # Step 2: Iteratively peel back newly exposed degree-1 dead stubs created by Step 1.
+            if dropped_ids:
+                while True:
+                    active_lines = [
+                        r
+                        for r in sec.records
+                        if r.type == "LINE"
+                        and str(r.body.get("netName") or "") == old_net
+                        and id(r) not in dropped_ids
+                    ]
+                    active_vias = [
+                        r
+                        for r in sec.records
+                        if r.type == "VIA"
+                        and str(r.body.get("netName") or "") == old_net
+                        and id(r) not in dropped_ids
+                    ]
+
+                    def _deg_on_layer(x: float, y: float, layer: Any) -> int:
+                        cnt = 0
+                        for ln in active_lines:
+                            if ln.body.get("layerId") != layer:
+                                continue
+                            lsx, lsy = float(ln.body.get("startX", 0.0)), float(ln.body.get("startY", 0.0))
+                            lex, ley = float(ln.body.get("endX", 0.0)), float(ln.body.get("endY", 0.0))
+                            if _points_close(x, y, lsx, lsy, tol=1.0) or _points_close(x, y, lex, ley, tol=1.0):
+                                cnt += 1
+                        return cnt
+
+                    def _touches_active_pad(x: float, y: float) -> bool:
+                        return any(_points_close(x, y, px, py, tol=4.0) for px, py in remaining_pad_coords)
+
+                    def _touches_live_cross_layer_via(x: float, y: float, cur_layer: Any) -> bool:
+                        for v in active_vias:
+                            vx, vy = float(v.body.get("centerX", 0.0)), float(v.body.get("centerY", 0.0))
+                            if _points_close(x, y, vx, vy, tol=1.5):
+                                other_layer_hit = any(
+                                    ln.body.get("layerId") != cur_layer
+                                    and (
+                                        _points_close(vx, vy, float(ln.body.get("startX", 0.0)), float(ln.body.get("startY", 0.0)), tol=1.5)
+                                        or _points_close(vx, vy, float(ln.body.get("endX", 0.0)), float(ln.body.get("endY", 0.0)), tol=1.5)
+                                    )
+                                    for ln in active_lines
+                                )
+                                if other_layer_hit:
+                                    return True
+                        return False
+
+                    peeled_this_round = False
+                    for ln in active_lines:
+                        if ln.body.get("locked"):
+                            continue
+                        lay = ln.body.get("layerId")
+                        lsx, lsy = float(ln.body.get("startX", 0.0)), float(ln.body.get("startY", 0.0))
+                        lex, ley = float(ln.body.get("endX", 0.0)), float(ln.body.get("endY", 0.0))
+                        start_dead = (
+                            _deg_on_layer(lsx, lsy, lay) <= 1
+                            and not _touches_active_pad(lsx, lsy)
+                            and not _touches_live_cross_layer_via(lsx, lsy, lay)
+                        )
+                        end_dead = (
+                            _deg_on_layer(lex, ley, lay) <= 1
+                            and not _touches_active_pad(lex, ley)
+                            and not _touches_live_cross_layer_via(lex, ley, lay)
+                        )
+                        if start_dead or end_dead:
+                            dropped_ids.add(id(ln))
+                            removed_stubs += 1
+                            peeled_this_round = True
+                            break
+
+                    # Drop orphaned unlocked vias left with <= 1 incident line on this net
+                    if not peeled_this_round:
+                        for v in active_vias:
+                            if v.body.get("locked"):
+                                continue
+                            vx, vy = float(v.body.get("centerX", 0.0)), float(v.body.get("centerY", 0.0))
+                            incident = sum(
+                                1
+                                for ln in active_lines
+                                if _points_close(vx, vy, float(ln.body.get("startX", 0.0)), float(ln.body.get("startY", 0.0)), tol=1.5)
+                                or _points_close(vx, vy, float(ln.body.get("endX", 0.0)), float(ln.body.get("endY", 0.0)), tol=1.5)
+                            )
+                            if incident <= 1 and not _touches_active_pad(vx, vy):
+                                dropped_ids.add(id(v))
+                                removed_vias += 1
+                                peeled_this_round = True
+                                break
+
+                    if not peeled_this_round:
+                        break
+
+                sec.records = [r for r in sec.records if id(r) not in dropped_ids]
 
     return {
         "pcb_pad_updated": pad_net_updated,
         "removed_old_pad_stubs": removed_stubs,
+        "removed_old_vias": removed_vias,
     }
 
 
@@ -732,7 +851,7 @@ def _cli_sync_and_reroute(
     if do_reroute and nets:
         # Remove old unlocked traces/vias on remapped signal nets before autorouting those nets.
         proj_before_route = load_project(work_dir)
-        _strip_unlocked_signal_copper(proj_before_route, nets)
+        cleared_before_reroute = _strip_unlocked_signal_copper(proj_before_route, nets)
         proj_before_route.save_all()
         _ensure_trailing_pipes(work_dir)
 
@@ -765,7 +884,7 @@ return {{ routed: true, result: res || null }};
             out = cli.invoke(sid, js, timeout_ms=120000)
         _ensure_trailing_pipes(work_dir)
         if isinstance(out, dict):
-            route_info = out
+            route_info = {**out, "reroute_cleared_copper": locals().get("cleared_before_reroute", 0)}
             res_obj = out.get("result") or {}
             if isinstance(res_obj, dict):
                 failed = res_obj.get("failedNets") or []
@@ -840,7 +959,9 @@ class EcoExecutor:
                 sch_info = _apply_remap_sch(
                     proj, working_graph, comp, pin_num, px, py, op.new_net
                 )
-                pcb_info = _apply_remap_pcb(proj, comp, pin_num, effective_old, op.new_net)
+                pcb_info = _apply_remap_pcb(
+                    proj, working_graph, comp, pin_num, effective_old, op.new_net
+                )
                 for cand in (effective_old, op.new_net):
                     if cand and classify_net_name(cand) == "SIGNAL" and cand not in remapped_signal_nets:
                         remapped_signal_nets.append(cand)

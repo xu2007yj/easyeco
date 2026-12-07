@@ -17,10 +17,11 @@ from easyeco.core.dsl import (
     ReplaceComponentOp,
     UpdateComponentAttrOp,
 )
-from easyeco.core.eprj_io import SnapshotManager, load_project
+from easyeco.core.eprj_io import Record, SnapshotManager, load_project
 from easyeco.core.exceptions import InvalidInputError
 from easyeco.core.executor import (
     EcoExecutor,
+    _board_pad_coord,
     _ensure_trailing_pipes,
     _parse_pad_net_id,
     _pin_coords_lookup,
@@ -28,7 +29,7 @@ from easyeco.core.executor import (
 )
 from easyeco.core.jlc_cli import JlcCli
 from easyeco.core.safety import SafetyGate
-from easyeco.core.topology import build_topology
+from easyeco.core.topology import ComponentNode, PadNode, build_topology
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CASE1_DIR = REPO_ROOT / "cases" / "case1_ldo_replace"
@@ -148,6 +149,65 @@ def test_executor_case2_offline_assertions(tmp_path: Path) -> None:
         assert summary["power_digest_unchanged"] is True
         assert summary["crystal_digest_unchanged"] is True
         assert summary["u1_i2c_pins"] == {"20": None, "1": None, "16": "I2C_SCL", "17": "I2C_SDA"}
+
+        # Verify offline board-space pad stub pruning removed all copper from U1.1 / U1.20 without dangling stubs.
+        assert [op["removed_old_pad_stubs"] for op in res.operations_applied] == [4, 0, 4, 0]
+        pad1_xy = _board_pad_coord(before.get_component("U1"), "1")
+        pad20_xy = _board_pad_coord(before.get_component("U1"), "20")
+        assert pad1_xy == pytest.approx((755.0, 403.0))
+        assert pad20_xy == pytest.approx((1005.0, 403.0))
+        after_proj = load_project(snap.work_dir)
+        pcb_sec = next(iter(after_proj.pcbs.values())).main_section
+        assert pcb_sec is not None
+        for net_name, old_xy in (("I2C_SDA", pad1_xy), ("I2C_SCL", pad20_xy)):
+            net_lines = [
+                r
+                for r in pcb_sec.records
+                if r.type == "LINE" and str(r.body.get("netName") or "") == net_name
+            ]
+            near_old = [
+                ln
+                for ln in net_lines
+                if min(
+                    ((float(ln.body.get("startX", 0.0)) - old_xy[0]) ** 2 + (float(ln.body.get("startY", 0.0)) - old_xy[1]) ** 2) ** 0.5,
+                    ((float(ln.body.get("endX", 0.0)) - old_xy[0]) ** 2 + (float(ln.body.get("endY", 0.0)) - old_xy[1]) ** 2) ** 0.5,
+                )
+                <= 20.0
+            ]
+            assert near_old == []
+            after_graph = res.after_topology
+            live_pads = [
+                _board_pad_coord(comp, pnum)
+                for comp in after_graph.components.values()
+                for pnum, pad in comp.pads.items()
+                if pad.net == net_name
+            ]
+            live_vias = [
+                (float(r.body.get("centerX", 0.0)), float(r.body.get("centerY", 0.0)))
+                for r in pcb_sec.records
+                if r.type == "VIA" and str(r.body.get("netName") or "") == net_name
+            ]
+            for ln in net_lines:
+                layer = ln.body.get("layerId")
+                for ex, ey in (
+                    (float(ln.body.get("startX", 0.0)), float(ln.body.get("startY", 0.0))),
+                    (float(ln.body.get("endX", 0.0)), float(ln.body.get("endY", 0.0))),
+                ):
+                    deg = sum(
+                        1
+                        for other in net_lines
+                        if other.body.get("layerId") == layer
+                        and (
+                            ((float(other.body.get("startX", 0.0)) - ex) ** 2 + (float(other.body.get("startY", 0.0)) - ey) ** 2) ** 0.5 <= 1.0
+                            or ((float(other.body.get("endX", 0.0)) - ex) ** 2 + (float(other.body.get("endY", 0.0)) - ey) ** 2) ** 0.5 <= 1.0
+                        )
+                    )
+                    touches_pad = any(
+                        p is not None and ((p[0] - ex) ** 2 + (p[1] - ey) ** 2) ** 0.5 <= 4.0
+                        for p in live_pads
+                    )
+                    touches_via = any(((vx - ex) ** 2 + (vy - ey) ** 2) ** 0.5 <= 1.5 for vx, vy in live_vias)
+                    assert not (deg == 1 and not touches_pad and not touches_via)
     finally:
         snap.cleanup()
 
@@ -335,6 +395,112 @@ def test_executor_edge_branches_relabel_multipin_fallback_and_errors(tmp_path: P
     )
     assert res_mock_cli.cli_synced is True
     assert res_mock_cli.pcb_rerouted is True
+
+
+def test_board_pad_coord_rotation_and_via_dead_branch_pruning(tmp_path: Path) -> None:
+    comp0 = ComponentNode(
+        refdes="U9",
+        pcb_x=880.0,
+        pcb_y=520.0,
+        pcb_angle=0.0,
+        pads={"20": PadNode(pad_num="20", x=125.0, y=-117.0)},
+    )
+    assert _board_pad_coord(comp0, "20") == pytest.approx((1005.0, 403.0))
+    comp90 = comp0.model_copy(update={"pcb_angle": 90.0})
+    assert _board_pad_coord(comp90, "20") == pytest.approx((997.0, 645.0))
+    comp180 = comp0.model_copy(update={"pcb_angle": 180.0})
+    assert _board_pad_coord(comp180, "20") == pytest.approx((755.0, 637.0))
+    comp270 = comp0.model_copy(update={"pcb_angle": 270.0})
+    assert _board_pad_coord(comp270, "20") == pytest.approx((763.0, 395.0))
+
+    c2_rot = tmp_path / "c2_rot90"
+    shutil.copytree(CASE2_DIR / "project", c2_rot)
+    proj = load_project(c2_rot)
+    pcb_doc = next(iter(proj.pcbs.values()))
+    pcb_sec = pcb_doc.main_section
+    assert pcb_sec is not None
+    before_rot = build_topology(c2_rot)
+    u1 = before_rot.get_component("U1")
+    r2 = before_rot.get_component("R2")
+    assert u1 is not None and r2 is not None
+    for rec in pcb_sec.records:
+        if rec.type == "COMPONENT" and rec.id == u1.pcb_record_id:
+            rec.body["angle"] = 90
+    proj.save_all()
+
+    rotated_graph = build_topology(c2_rot)
+    u1_rot = rotated_graph.get_component("U1")
+    assert u1_rot is not None
+    pad20_rot_xy = _board_pad_coord(u1_rot, "20")
+    r2_1_xy = _board_pad_coord(rotated_graph.get_component("R2"), "1")
+    assert pad20_rot_xy == pytest.approx((997.0, 645.0))
+    assert r2_1_xy is not None
+
+    # Inject a synthetic cross-layer dead branch on I2C_SCL: R2.1 (layer 1) -> VIA -> rotated U1.20 (layer 2).
+    via_xy = (940.0, 600.0)
+    proj2 = load_project(c2_rot)
+    pcb_doc2 = next(iter(proj2.pcbs.values()))
+    pcb_sec2 = pcb_doc2.main_section
+    assert pcb_sec2 is not None
+    pcb_sec2.records.extend(
+        [
+            Record(
+                head={"type": "LINE", "ticket": pcb_doc2.next_ticket(), "id": "syn_scl_l1"},
+                body={
+                    "netName": "I2C_SCL",
+                    "layerId": 1,
+                    "startX": r2_1_xy[0],
+                    "startY": r2_1_xy[1],
+                    "endX": via_xy[0],
+                    "endY": via_xy[1],
+                    "width": 10,
+                    "locked": False,
+                },
+            ),
+            Record(
+                head={"type": "VIA", "ticket": pcb_doc2.next_ticket(), "id": "syn_scl_via"},
+                body={
+                    "netName": "I2C_SCL",
+                    "centerX": via_xy[0],
+                    "centerY": via_xy[1],
+                    "diameter": 24,
+                    "hole": 12,
+                    "locked": False,
+                },
+            ),
+            Record(
+                head={"type": "LINE", "ticket": pcb_doc2.next_ticket(), "id": "syn_scl_l2"},
+                body={
+                    "netName": "I2C_SCL",
+                    "layerId": 2,
+                    "startX": via_xy[0],
+                    "startY": via_xy[1],
+                    "endX": pad20_rot_xy[0],
+                    "endY": pad20_rot_xy[1],
+                    "width": 10,
+                    "locked": False,
+                },
+            ),
+        ]
+    )
+    proj2.save_all()
+
+    res = EcoExecutor().apply(
+        c2_rot,
+        EcoPlan(
+            summary="Detach rotated U1.20 and peel cross-layer via dead branch",
+            operations=[RemapPinNetOp(refdes="U1", pin_number="20", old_net="I2C_SCL", new_net="")],
+        ),
+    )
+    op_stat = res.operations_applied[0]
+    assert op_stat["removed_old_pad_stubs"] >= 2
+    assert op_stat["removed_old_vias"] >= 1
+    final_pcb = next(iter(load_project(c2_rot).pcbs.values())).main_section
+    assert final_pcb is not None
+    remaining_ids = {r.id for r in final_pcb.records}
+    assert "syn_scl_l1" not in remaining_ids
+    assert "syn_scl_via" not in remaining_ids
+    assert "syn_scl_l2" not in remaining_ids
 
 
 @pytest.mark.live_cli

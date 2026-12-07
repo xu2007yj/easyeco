@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
 from easyeco.core.dsl import EcoPlan
 from easyeco.core.executor import EcoExecutionResult
-from easyeco.core.jlc_cli import BomExportResult, VerificationReport
+from easyeco.core.jlc_cli import BomExportResult, DrcSummary, VerificationReport
 from easyeco.core.safety import SafetyReport
 from easyeco.core.topology import CircuitTopologyGraph
 from easyeco.llm.adapter import LlmResponse
@@ -148,6 +149,134 @@ def build_topology_diff(
     }
 
 
+def _extract_cli_net_nodes(netlist: Any) -> dict[str, list[str]]:
+    """Extract sorted `Designator.Pin` nodes per net from JLCEDA Pro netlist JSON."""
+    if isinstance(netlist, str):
+        try:
+            netlist = json.loads(netlist)
+        except json.JSONDecodeError:
+            return {}
+    if not isinstance(netlist, dict):
+        return {}
+    comps = netlist.get("components")
+    if not isinstance(comps, dict):
+        return {}
+    by_net: dict[str, set[str]] = {}
+    for entry in comps.values():
+        if not isinstance(entry, dict):
+            continue
+        props = entry.get("props") or {}
+        refdes = str(props.get("Designator") or entry.get("designator") or "").strip()
+        if not refdes:
+            continue
+        pin_map = entry.get("pinInfoMap") or {}
+        if not isinstance(pin_map, dict):
+            continue
+        for pin_num, info in pin_map.items():
+            if not isinstance(info, dict):
+                continue
+            net = str(info.get("net") or "").strip()
+            if net:
+                by_net.setdefault(net, set()).add(f"{refdes}.{pin_num}")
+    return {net: sorted(nodes) for net, nodes in sorted(by_net.items())}
+
+
+def _cross_check_cli_netlists(
+    sch_netlist: Any,
+    pcb_netlist: Any,
+    *,
+    modified_nets: Sequence[str] = (),
+) -> dict[str, Any] | None:
+    """Compare official CLI SCH_NETLIST and PCB_NETLIST node-by-node."""
+    if sch_netlist is None or pcb_netlist is None:
+        return None
+    sch_nodes = _extract_cli_net_nodes(sch_netlist)
+    pcb_nodes = _extract_cli_net_nodes(pcb_netlist)
+    all_nets = sorted(set(sch_nodes) | set(pcb_nodes))
+    rows: list[dict[str, Any]] = []
+    mismatches: list[dict[str, Any]] = []
+    modified_set = set(modified_nets)
+    for net in all_nets:
+        s_list = sch_nodes.get(net, [])
+        p_list = pcb_nodes.get(net, [])
+        s_set, p_set = set(s_list), set(p_list)
+        matched = s_set == p_set
+        row = {
+            "net": net,
+            "sch_nodes": s_list,
+            "pcb_nodes": p_list,
+            "matched": matched,
+            "modified": net in modified_set,
+            "sch_only": sorted(s_set - p_set),
+            "pcb_only": sorted(p_set - s_set),
+        }
+        rows.append(row)
+        if not matched:
+            mismatches.append(row)
+    return {
+        "total_nets": len(all_nets),
+        "matched_count": len(all_nets) - len(mismatches),
+        "mismatch_count": len(mismatches),
+        "mismatches": mismatches,
+        "rows": rows,
+    }
+
+
+def _flatten_drc_items(violations: Sequence[Any]) -> list[tuple[str, str, str]]:
+    """Flatten DRC violation objects into atomic `(type, rule, target)` entries."""
+    items: list[tuple[str, str, str]] = []
+    for item in violations:
+        if not isinstance(item, dict):
+            items.append(("info", "RAW", str(item)))
+            continue
+        rule = str(item.get("rule") or item.get("name") or "UNKNOWN")
+        vtype = str(item.get("type") or "info")
+        prims = item.get("primitives")
+        if isinstance(prims, list) and prims:
+            for prim in prims:
+                if isinstance(prim, dict):
+                    designator = str(prim.get("designator") or "").strip()
+                    pname = str(prim.get("name") or prim.get("primitiveId") or "").strip()
+                    target = f"{designator}.{pname}" if designator else pname
+                else:
+                    target = str(prim)
+                items.append((vtype, rule, target))
+        else:
+            items.append((vtype, rule, json.dumps(item, sort_keys=True, ensure_ascii=False)[:240]))
+    return items
+
+
+def _diff_drc_items(
+    baseline_drc: DrcSummary | None,
+    after_drc: DrcSummary | None,
+) -> dict[str, Any] | None:
+    """Compare baseline and post-ECO DRC summaries into retained/resolved/added buckets."""
+    if baseline_drc is None or after_drc is None:
+        return None
+    b_counter = Counter(_flatten_drc_items(baseline_drc.violations))
+    a_counter = Counter(_flatten_drc_items(after_drc.violations))
+    retained = [list(x) for x in sorted((b_counter & a_counter).elements())]
+    resolved = [list(x) for x in sorted((b_counter - a_counter).elements())]
+    added = [list(x) for x in sorted((a_counter - b_counter).elements())]
+    return {
+        "baseline": {
+            "passed": baseline_drc.passed,
+            "fatal_errors": baseline_drc.fatal_errors,
+            "errors": baseline_drc.errors,
+            "warnings": baseline_drc.warnings,
+        },
+        "after": {
+            "passed": after_drc.passed,
+            "fatal_errors": after_drc.fatal_errors,
+            "errors": after_drc.errors,
+            "warnings": after_drc.warnings,
+        },
+        "retained": retained,
+        "resolved": resolved,
+        "added": added,
+    }
+
+
 class ReportWriter:
     """Writes `ECO_REPORT.md`, `eco_diff.json`, and `trace.json` per workflow run."""
 
@@ -175,6 +304,7 @@ class ReportWriter:
         position_locked_refs: Sequence[str] = (),
         protected_subcircuit_refs: Sequence[str] = (),
         error_message: str | None = None,
+        baseline_verification: VerificationReport | None = None,
     ) -> dict[str, Path]:
         report_dir.mkdir(parents=True, exist_ok=True)
         generated_at = datetime.now(timezone.utc).isoformat()
@@ -197,6 +327,19 @@ class ReportWriter:
             )
             diff_data["operations_applied"] = execution.operations_applied
         if verification is not None:
+            cli_netlist_cross_check = _cross_check_cli_netlists(
+                verification.sch_netlist,
+                verification.pcb_netlist,
+                modified_nets=sorted((diff_data.get("net_diffs") or {}).keys()),
+            )
+            sch_drc_delta = _diff_drc_items(
+                baseline_verification.sch_drc if baseline_verification else None,
+                verification.sch_drc,
+            )
+            pcb_drc_delta = _diff_drc_items(
+                baseline_verification.pcb_drc if baseline_verification else None,
+                verification.pcb_drc,
+            )
             diff_data["cli_verification"] = {
                 "passed": verification.passed,
                 "errors": verification.errors,
@@ -211,6 +354,9 @@ class ReportWriter:
                 "pcb_drc": verification.pcb_drc.model_dump()
                 if verification.pcb_drc
                 else None,
+                "sch_drc_delta": sch_drc_delta,
+                "pcb_drc_delta": pcb_drc_delta,
+                "cli_netlist_cross_check": cli_netlist_cross_check,
                 "new_format_problems": verification.new_format_problems,
             }
         if boms is not None:
@@ -263,6 +409,7 @@ class ReportWriter:
             boms=boms,
             llm_info=trace_data["llm"],
             error_message=error_message,
+            baseline_verification=baseline_verification,
         )
 
         eco_report_path = report_dir / "ECO_REPORT.md"
@@ -304,6 +451,7 @@ class ReportWriter:
         boms: BomExportResult | None,
         llm_info: dict[str, Any],
         error_message: str | None,
+        baseline_verification: VerificationReport | None = None,
     ) -> list[str]:
         lines = [
             f"# EasyECO 工程变更报告 ({status})",
@@ -439,12 +587,36 @@ class ReportWriter:
             )
             if sch_drc and sch_drc.violations:
                 lines.extend(self._format_drc_violation_lines("SCH_Drc", sch_drc.violations))
+            cli_ver_data = diff_data.get("cli_verification") or {}
+            net_diffs_map = diff_data.get("net_diffs") or {}
+            disconnected_pins = {
+                p for nd in net_diffs_map.values() for p in (nd.get("disconnected_pins") or [])
+            }
+            reconnected_pins = {
+                p for nd in net_diffs_map.values() for p in (nd.get("connected_pins") or [])
+            }
+            expected_floating = disconnected_pins - reconnected_pins
+            sch_drc_delta = cli_ver_data.get("sch_drc_delta")
+            if sch_drc_delta:
+                lines.extend(
+                    self._format_drc_delta_lines("SCH_Drc", sch_drc_delta, expected_floating=expected_floating)
+                )
             lines.append(
                 f"- **PCB_Drc**：`passed={pcb_drc.passed if pcb_drc else None}` (`errors={pcb_drc.errors if pcb_drc else '-'}, warnings={pcb_drc.warnings if pcb_drc else '-'}`)"
             )
             if pcb_drc and pcb_drc.violations:
                 lines.extend(self._format_drc_violation_lines("PCB_Drc", pcb_drc.violations))
+            pcb_drc_delta = cli_ver_data.get("pcb_drc_delta")
+            if pcb_drc_delta:
+                lines.extend(
+                    self._format_drc_delta_lines("PCB_Drc", pcb_drc_delta, expected_floating=expected_floating)
+                )
             lines.append("")
+
+            net_xcheck = cli_ver_data.get("cli_netlist_cross_check")
+            if net_xcheck is not None:
+                lines.extend(self._format_netlist_crosscheck_lines(net_xcheck))
+                lines.append("")
 
         if boms is not None and (boms.sch_bom_rows or boms.pcb_bom_rows):
             sch_qty = sum(int(r.get("Quantity") or 0) for r in boms.sch_bom_rows if str(r.get("Quantity") or "").isdigit())
@@ -492,4 +664,82 @@ class ReportWriter:
                 out.append(f"  - `[{vtype}] {rule}`（涉及 `{len(prims)}` 处）：`{', '.join(names)}`")
             else:
                 out.append(f"  - `[{vtype}] {rule}`：`{json.dumps(item, ensure_ascii=False)[:240]}`")
+        return out
+
+    def _format_drc_delta_lines(
+        self,
+        label: str,
+        delta: dict[str, Any],
+        *,
+        expected_floating: set[str] | None = None,
+    ) -> list[str]:
+        b = delta["baseline"]
+        a = delta["after"]
+        retained = delta.get("retained") or []
+        resolved = delta.get("resolved") or []
+        added = delta.get("added") or []
+        out = [
+            (
+                f"  - **{label} 前后增量对比 (Baseline vs Delta)**："
+                f"基线 `fatal={b['fatal_errors']}, errors={b['errors']}, warnings={b['warnings']}` → "
+                f"改版后 `fatal={a['fatal_errors']}, errors={a['errors']}, warnings={a['warnings']}` | "
+                f"基线保留=`{len(retained)}`, 改版消除=`{len(resolved)}`, 改版新增=`{len(added)}`"
+            )
+        ]
+
+        def _fmt_bucket(entries: Sequence[Sequence[str]], *, tag_expected_float: bool = False) -> str:
+            rendered: list[str] = []
+            exp_set = expected_floating or set()
+            for vtype, rule, target in entries:
+                suffix = (
+                    "（预期悬空：本次改版已断开旧引脚）"
+                    if tag_expected_float and rule == "CHECKFLOATPIN" and target in exp_set
+                    else ""
+                )
+                rendered.append(f"`[{vtype}] {rule}:{target}`{suffix}")
+            return ", ".join(rendered)
+
+        if retained:
+            out.append(f"    - 基线保留：{_fmt_bucket(retained)}")
+        if resolved:
+            out.append(f"    - 改版消除：{_fmt_bucket(resolved)}")
+        if added:
+            out.append(f"    - 改版新增：{_fmt_bucket(added, tag_expected_float=True)}")
+        return out
+
+    def _format_netlist_crosscheck_lines(self, net_xcheck: dict[str, Any]) -> list[str]:
+        total = int(net_xcheck.get("total_nets", 0))
+        matched = int(net_xcheck.get("matched_count", 0))
+        mismatch_count = int(net_xcheck.get("mismatch_count", 0))
+        verdict_txt = "`100% 一致 (SCH_NETLIST == PCB_NETLIST)`" if mismatch_count == 0 else f"`存在 {mismatch_count} 处差异`"
+        out = [
+            "### 官方 CLI 网表交叉核验 (SCH_NETLIST ↔ PCB_NETLIST)",
+            "",
+            f"- **交叉比对结论**：共比对 `{total}` 条网络 | 一致=`{matched}` | 差异(`mismatch_count`) = `{mismatch_count}` | {verdict_txt}",
+            "",
+            "| 网络 (Net) | SCH_NETLIST 节点 | PCB_NETLIST 节点 | 状态 |",
+            "|---|---|---|---|",
+        ]
+        rows: list[dict[str, Any]] = list(net_xcheck.get("rows") or [])
+        prioritized = [
+            r for r in rows if (not r.get("matched")) or r.get("modified")
+        ]
+        remaining = [
+            r for r in rows if r.get("matched") and not r.get("modified")
+        ]
+        selected = (prioritized + remaining)[:15]
+        for r in selected:
+            net_label = f"`{r['net']}`" + (" (改版)" if r.get("modified") else "")
+            s_txt = ", ".join(r.get("sch_nodes") or []) or "-"
+            p_txt = ", ".join(r.get("pcb_nodes") or []) or "-"
+            if r.get("matched"):
+                status = f"一致 (`{len(r.get('sch_nodes') or [])}` 节点)"
+            else:
+                diff_parts: list[str] = []
+                if r.get("sch_only"):
+                    diff_parts.append(f"SCH独有={r['sch_only']}")
+                if r.get("pcb_only"):
+                    diff_parts.append(f"PCB独有={r['pcb_only']}")
+                status = "差异: " + "; ".join(diff_parts)
+            out.append(f"| {net_label} | `{s_txt}` | `{p_txt}` | {status} |")
         return out

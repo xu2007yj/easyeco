@@ -106,6 +106,7 @@ class EasyECOWorkflow:
         pre_safety: SafetyReport | None = None
         post_safety: SafetyReport | None = None
         execution: EcoExecutionResult | None = None
+        baseline_verification: VerificationReport | None = None
         verification: VerificationReport | None = None
         boms: BomExportResult | None = None
 
@@ -118,6 +119,10 @@ class EasyECOWorkflow:
 
             if use_cli:
                 self.cli.ensure_client_connected()
+                try:
+                    baseline_verification = self.cli.verify_project(snap.work_dir)
+                except EasyECOError:
+                    baseline_verification = None
 
             if plan is None:
                 reg = self.registry or ProviderRegistry.from_yaml()
@@ -201,6 +206,7 @@ class EasyECOWorkflow:
                 execution=execution,
                 pre_safety=pre_safety,
                 post_safety=post_safety,
+                baseline_verification=baseline_verification,
                 verification=verification,
                 boms=boms,
                 llm_responses=llm_responses,
@@ -248,6 +254,7 @@ class EasyECOWorkflow:
                 execution=execution,
                 pre_safety=pre_safety,
                 post_safety=post_safety,
+                baseline_verification=baseline_verification,
                 verification=verification,
                 boms=boms,
                 llm_responses=llm_responses,

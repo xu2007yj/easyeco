@@ -13,10 +13,12 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+from easyeco.agent.reporter import ReportWriter
 from easyeco.agent.workflow import EasyECOWorkflow
 from easyeco.cli import app
 from easyeco.core.eprj_io import compute_dir_sha256
 from easyeco.core.exceptions import ExitCode, InvalidInputError, SafetyBlockedError, VerifyFailedError
+from easyeco.core.executor import EcoExecutionResult
 from easyeco.core.jlc_cli import (
     BomExportResult,
     CliCapabilities,
@@ -25,6 +27,7 @@ from easyeco.core.jlc_cli import (
     JlcCli,
     VerificationReport,
 )
+from easyeco.core.topology import build_topology
 from easyeco.llm.adapter import LlmAdapter, LlmResponse, ProviderRegistry
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -391,6 +394,30 @@ def test_reporter_renders_strict_baseline_drc_details_and_bom_qty(
             return True
 
         def verify_project(self, project_path: Path | str, **_kw: Any) -> VerificationReport:
+            self._calls = getattr(self, "_calls", 0) + 1
+            is_baseline = self._calls == 1
+            sch_drc = DrcSummary(
+                passed=True,
+                warnings=2 if is_baseline else 1,
+                violations=[
+                    {
+                        "type": "warn",
+                        "rule": "ATTRMATCHCODE",
+                        "primitives": [{"name": "U2($1I4)"}, {"name": "C1($1I3)"}],
+                    },
+                    *(
+                        [{"type": "warn", "rule": "CHECKFLOATPIN", "primitives": [{"designator": "C1", "name": "99"}]}]
+                        if is_baseline
+                        else []
+                    ),
+                ],
+            )
+            netlist = {
+                "components": {
+                    "c_u2": {"props": {"Designator": "U2"}, "pinInfoMap": {"1": {"net": "VIN"}, "5": {"net": "3V3"}}},
+                    "c_c1": {"props": {"Designator": "C1"}, "pinInfoMap": {"1": {"net": "VIN"}, "2": {"net": "GND"}}},
+                }
+            }
             return VerificationReport(
                 project_path=str(project_path),
                 capabilities=self.ensure_client_connected(),
@@ -405,18 +432,10 @@ def test_reporter_renders_strict_baseline_drc_details_and_bom_qty(
                 strict_error_count=5,
                 known_upstream_error_count=5,
                 new_error_count=0,
-                sch_drc=DrcSummary(
-                    passed=True,
-                    warnings=1,
-                    violations=[
-                        {
-                            "type": "warn",
-                            "rule": "ATTRMATCHCODE",
-                            "primitives": [{"name": "U2($1I4)"}, {"name": "C1($1I3)"}],
-                        }
-                    ],
-                ),
+                sch_drc=sch_drc,
                 pcb_drc=DrcSummary(passed=True, errors=0, warnings=0),
+                sch_netlist=netlist,
+                pcb_netlist=netlist,
                 passed=True,
             )
 
@@ -453,7 +472,198 @@ def test_reporter_renders_strict_baseline_drc_details_and_bom_qty(
     md = (rep / "ECO_REPORT.md").read_text(encoding="utf-8")
     assert "严格模式总错误数 = `5` | 上游已知基线错误数 = `5` | 本次改版新增错误数 = `0`" in md
     assert "`[warn] ATTRMATCHCODE`" in md
+    assert "SCH_Drc 前后增量对比 (Baseline vs Delta)" in md
+    assert "改版消除：`[warn] CHECKFLOATPIN:C1.99`" in md
+    assert "官方 CLI 网表交叉核验 (SCH_NETLIST ↔ PCB_NETLIST)" in md
+    assert "差异(`mismatch_count`) = `0`" in md
     assert "总位号 Quantity 合计 = `2`" in md
+
+
+def test_reporter_netlist_crosscheck_and_drc_delta_case2(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-offline-test-key")
+    reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
+    src = tmp_path / "c2_src"
+    out = tmp_path / "c2_out"
+    rep = tmp_path / "c2_rep"
+    shutil.copytree(CASE2_DIR / "project", src)
+
+    class _FakeCase2Cli(JlcCli):
+        def __init__(self) -> None:
+            super().__init__()
+            self._calls = 0
+
+        def ensure_client_connected(self) -> CliCapabilities:
+            return CliCapabilities(available=True, executable="mock", bridge_connected=True)
+
+        def sync_pcb_changes(self, project_path: Path | str) -> bool:
+            return True
+
+        def open_session(self, index_path: Path | str, *, headless: bool = True) -> str:
+            return "mock-sid"
+
+        def invoke(self, session_id: str, js_code: str, *, timeout_ms: int = 30000) -> dict[str, Any]:
+            return {"routed": True, "result": {"failedNets": []}}
+
+        def close_session(self, session_id: str, *, destroy: bool = True) -> None:
+            return None
+
+        def verify_project(self, project_path: Path | str, **_kw: Any) -> VerificationReport:
+            self._calls += 1
+            if self._calls == 1:
+                sch_drc = DrcSummary(
+                    passed=True,
+                    warnings=3,
+                    violations=[
+                        {
+                            "type": "warn",
+                            "rule": "CHECKFLOATPIN",
+                            "primitives": [
+                                {"designator": "U1", "name": "16"},
+                                {"designator": "U1", "name": "17"},
+                                {"designator": "U1", "name": "7"},
+                            ],
+                        }
+                    ],
+                )
+                netlist = {
+                    "components": {
+                        "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"20": {"net": "I2C_SCL"}, "1": {"net": "I2C_SDA"}}},
+                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"4": {"net": "I2C_SCL"}, "3": {"net": "I2C_SDA"}}},
+                    }
+                }
+            else:
+                sch_drc = DrcSummary(
+                    passed=True,
+                    warnings=3,
+                    violations=[
+                        {
+                            "type": "warn",
+                            "rule": "CHECKFLOATPIN",
+                            "primitives": [
+                                {"designator": "U1", "name": "1"},
+                                {"designator": "U1", "name": "20"},
+                                {"designator": "U1", "name": "7"},
+                            ],
+                        }
+                    ],
+                )
+                netlist = {
+                    "components": {
+                        "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"16": {"net": "I2C_SCL"}, "17": {"net": "I2C_SDA"}}},
+                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"4": {"net": "I2C_SCL"}, "3": {"net": "I2C_SDA"}}},
+                    }
+                }
+            return VerificationReport(
+                project_path=str(project_path),
+                capabilities=self.ensure_client_connected(),
+                sch_drc=sch_drc,
+                pcb_drc=DrcSummary(passed=True, errors=0, warnings=0),
+                sch_netlist=netlist,
+                pcb_netlist=netlist,
+                passed=True,
+            )
+
+        def export_boms(self, project_path: Path | str) -> BomExportResult:
+            return BomExportResult()
+
+    plan = {
+        "summary": "Remap U1 I2C pins 20->16 and 1->17",
+        "operations": [
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "20", "old_net": "I2C_SCL", "new_net": ""},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "16", "old_net": None, "new_net": "I2C_SCL"},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "1", "old_net": "I2C_SDA", "new_net": ""},
+            {"op": "REMAP_PIN_NET", "refdes": "U1", "pin_number": "17", "old_net": None, "new_net": "I2C_SDA"},
+        ],
+    }
+    res = EasyECOWorkflow(registry=reg, adapter=_mock_adapter(plan), cli=_FakeCase2Cli()).run(
+        src,
+        "Remap U1 I2C",
+        output_dir=out,
+        report_dir=rep,
+        position_locked_refs=["J1", "U2"],
+        protected_subcircuit_refs=["J1", "U2", "C1", "C2", "Y1", "C4", "C5"],
+        use_cli=True,
+        reroute_pcb=True,
+    )
+    assert res.status == "COMMITTED"
+    md = (rep / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "改版消除：`[warn] CHECKFLOATPIN:U1.16`, `[warn] CHECKFLOATPIN:U1.17`" in md
+    assert "`[warn] CHECKFLOATPIN:U1.1`（预期悬空：本次改版已断开旧引脚）" in md
+    assert "`[warn] CHECKFLOATPIN:U1.20`（预期悬空：本次改版已断开旧引脚）" in md
+    assert "| `I2C_SCL` (改版) | `U1.16, U3.4` | `U1.16, U3.4` | 一致 (`2` 节点) |" in md
+    assert "| `I2C_SDA` (改版) | `U1.17, U3.3` | `U1.17, U3.3` | 一致 (`2` 节点) |" in md
+
+    # Also verify netlist mismatch formatting & PCB_Drc baseline-vs-delta resolution via string JSON netlists.
+    before_g = build_topology(src)
+    after_g = build_topology(out)
+    rep_mis = tmp_path / "c2_rep_mismatch"
+    ReportWriter().write_all(
+        rep_mis,
+        status="COMMITTED",
+        instruction="Mismatch & PCB DRC delta check",
+        source_dir=src,
+        output_dir=out,
+        source_sha256=res.source_sha256,
+        output_sha256=res.output_sha256,
+        source_intact=True,
+        plan=res.plan,
+        execution=EcoExecutionResult(
+            work_dir=str(out),
+            before_sha256=res.source_sha256,
+            after_sha256=res.output_sha256 or "b",
+            before_topology=before_g,
+            after_topology=after_g,
+            operations_applied=[],
+        ),
+        pre_safety=None,
+        post_safety=None,
+        baseline_verification=VerificationReport(
+            project_path=str(src),
+            capabilities=CliCapabilities(available=True, executable="mock", bridge_connected=True),
+            sch_drc=DrcSummary(passed=True, warnings=0, violations=["RAW_BASE_WARN"]),
+            pcb_drc=DrcSummary(
+                passed=True,
+                warnings=1,
+                violations=[{"type": "warn", "rule": "CLEARANCE", "primitives": [{"name": "W1"}]}],
+            ),
+            passed=True,
+        ),
+        verification=VerificationReport(
+            project_path=str(out),
+            capabilities=CliCapabilities(available=True, executable="mock", bridge_connected=True),
+            sch_drc=DrcSummary(passed=True, warnings=0, violations=[]),
+            pcb_drc=DrcSummary(passed=True, warnings=0, violations=[]),
+            sch_netlist=json.dumps(
+                {
+                    "components": {
+                        "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"16": {"net": "I2C_SCL"}}},
+                        "missing_desig": {"props": {}, "pinInfoMap": {}},
+                    }
+                }
+            ),
+            pcb_netlist=json.dumps(
+                {
+                    "components": {
+                        "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"16": {"net": "I2C_SCL"}, "1": {"net": "I2C_SDA"}}},
+                    }
+                }
+            ),
+            passed=True,
+        ),
+        boms=None,
+        llm_responses=[],
+        repair_attempts=0,
+        repaired=False,
+        state_trace=[],
+    )
+    mis_md = (rep_mis / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "差异(`mismatch_count`) = `1`" in mis_md
+    assert "PCB独有=['U1.1']" in mis_md
+    assert "PCB_Drc 前后增量对比 (Baseline vs Delta)" in mis_md
+    assert "改版消除：`[warn] CLEARANCE:W1`" in mis_md
 
 
 @pytest.mark.live_llm
