@@ -315,13 +315,13 @@ def test_executor_edge_branches_relabel_multipin_fallback_and_errors(tmp_path: P
     res_relabel = EcoExecutor().apply(
         c2_copy,
         EcoPlan(
-            summary="Relabel U3.3 directly to new I2C_ALT net",
+            summary="Relabel U3.1 directly to new I2C_ALT net",
             operations=[
-                RemapPinNetOp(refdes="U3", pin_number="3", old_net="I2C_SDA", new_net="I2C_ALT")
+                RemapPinNetOp(refdes="U3", pin_number="1", old_net="I2C_SDA", new_net="I2C_ALT")
             ],
         ),
     )
-    assert res_relabel.after_topology.resolve_pin_net("U3", "3") == "I2C_ALT"
+    assert res_relabel.after_topology.resolve_pin_net("U3", "1") == "I2C_ALT"
     assert res_relabel.operations_applied[0]["relabelled_wire"] is not None
 
     # 5. Multi-pin wire pullback + inserted SCH attrs + auto-numbered resistor fallback on blink_sample
@@ -386,8 +386,8 @@ def test_executor_edge_branches_relabel_multipin_fallback_and_errors(tmp_path: P
     res_mock_cli = EcoExecutor().apply(
         c2_cli_mock,
         EcoPlan(
-            summary="Remap U3.3 with mocked CLI reroute",
-            operations=[RemapPinNetOp(refdes="U3", pin_number="3", old_net="I2C_SDA", new_net="I2C_ALT")],
+            summary="Remap U3.1 with mocked CLI reroute",
+            operations=[RemapPinNetOp(refdes="U3", pin_number="1", old_net="I2C_SDA", new_net="I2C_ALT")],
         ),
         cli=_FakeCli(),
         sync_pcb_via_cli=True,
@@ -501,6 +501,85 @@ def test_board_pad_coord_rotation_and_via_dead_branch_pruning(tmp_path: Path) ->
     assert "syn_scl_l1" not in remaining_ids
     assert "syn_scl_via" not in remaining_ids
     assert "syn_scl_l2" not in remaining_ids
+
+
+def test_bottom_layer_board_pad_coords_and_copper_pruning(tmp_path: Path) -> None:
+    """Verify Bottom Layer (layerId=2) Y-flip + CCW rotation across 0/90/180/270 deg and stub pruning."""
+    u_bot = ComponentNode(
+        refdes="U9",
+        pcb_x=880.0,
+        pcb_y=520.0,
+        pcb_angle=0.0,
+        pcb_layer=2,
+        pads={
+            "1": PadNode(pad_num="1", x=-125.0, y=-117.0),
+            "20": PadNode(pad_num="20", x=125.0, y=-117.0),
+        },
+    )
+    # Empirically measured against JLCEDA Pro 4.1.126 Bottom Layer:
+    assert _board_pad_coord(u_bot, "1") == pytest.approx((755.0, 637.0))
+    assert _board_pad_coord(u_bot, "20") == pytest.approx((1005.0, 637.0))
+    u_bot90 = u_bot.model_copy(update={"pcb_angle": 90.0})
+    assert _board_pad_coord(u_bot90, "1") == pytest.approx((763.0, 395.0))
+    assert _board_pad_coord(u_bot90, "20") == pytest.approx((763.0, 645.0))
+    u_bot180 = u_bot.model_copy(update={"pcb_angle": 180.0})
+    assert _board_pad_coord(u_bot180, "1") == pytest.approx((1005.0, 403.0))
+    assert _board_pad_coord(u_bot180, "20") == pytest.approx((755.0, 403.0))
+    u_bot270 = u_bot.model_copy(update={"pcb_angle": 270.0})
+    assert _board_pad_coord(u_bot270, "1") == pytest.approx((997.0, 645.0))
+    assert _board_pad_coord(u_bot270, "20") == pytest.approx((997.0, 395.0))
+
+    c2_bot = tmp_path / "c2_bot90"
+    shutil.copytree(CASE2_DIR / "project", c2_bot)
+    proj = load_project(c2_bot)
+    pcb_doc = next(iter(proj.pcbs.values()))
+    pcb_sec = pcb_doc.main_section
+    assert pcb_sec is not None
+    u1_id = build_topology(c2_bot).get_component("U1").pcb_record_id
+    for rec in pcb_sec.records:
+        if rec.type == "COMPONENT" and rec.id == u1_id:
+            rec.body["layerId"] = 2
+            rec.body["angle"] = 90
+    proj.save_all()
+
+    g_bot = build_topology(c2_bot)
+    u1_bot = g_bot.get_component("U1")
+    assert u1_bot is not None and u1_bot.pcb_layer == 2
+    pad1_bot90 = _board_pad_coord(u1_bot, "1")
+    assert pad1_bot90 == pytest.approx((763.0, 395.0))
+
+    # Attach unlocked Bottom-Layer (layerId=2) segment onto flipped U1.1 and verify peel removal.
+    proj2 = load_project(c2_bot)
+    pcb_doc2 = next(iter(proj2.pcbs.values()))
+    pcb_sec2 = pcb_doc2.main_section
+    assert pcb_sec2 is not None
+    pcb_sec2.records.append(
+        Record(
+            head={"type": "LINE", "ticket": pcb_doc2.next_ticket(), "id": "syn_bot_sda"},
+            body={
+                "netName": "I2C_SDA",
+                "layerId": 2,
+                "startX": 700.0,
+                "startY": 395.0,
+                "endX": pad1_bot90[0],
+                "endY": pad1_bot90[1],
+                "width": 10,
+                "locked": False,
+            },
+        )
+    )
+    proj2.save_all()
+
+    res = EcoExecutor().apply(
+        c2_bot,
+        EcoPlan(
+            summary="Detach bottom-layer rotated U1.1 and remove flipped copper stub",
+            operations=[RemapPinNetOp(refdes="U1", pin_number="1", old_net="I2C_SDA", new_net="")],
+        ),
+    )
+    assert res.operations_applied[0]["removed_old_pad_stubs"] >= 1
+    final_ids = {r.id for r in next(iter(load_project(c2_bot).pcbs.values())).main_section.records}
+    assert "syn_bot_sda" not in final_ids
 
 
 @pytest.mark.live_cli

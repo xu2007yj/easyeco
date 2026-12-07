@@ -156,8 +156,13 @@ def run(
     strict_dfm: bool = typer.Option(False, "--strict-dfm", help="Enable strict DFM guidance mode."),
     no_cli: bool = typer.Option(False, "--no-cli", help="Skip JLCEDA Pro CLI sync/DRC checks."),
     no_reroute: bool = typer.Option(False, "--no-reroute", help="Skip PCB autorouting on remapped nets."),
+    no_baseline_cache: bool = typer.Option(
+        False,
+        "--no-baseline-cache",
+        help="Disable SHA-256 cached baseline CLI verification.",
+    ),
 ) -> None:
-    """Execute a full controlled ECO workflow and generate `ECO_REPORT.md`, `eco_diff.json`, `trace.json`."""
+    """Execute a full controlled ECO workflow and generate `ECO_REPORT.md`, `eco_diff.json`, `diff_summary.html`, `trace.json`."""
     try:
         res = EasyECOWorkflow().run(
             source_dir=project,
@@ -171,6 +176,7 @@ def run(
             protected_subcircuit_refs=_parse_csv_refs(lock_subcircuit),
             use_cli=not no_cli,
             reroute_pcb=not no_reroute,
+            use_baseline_cache=not no_baseline_cache,
         )
         console.print(f"[green][COMMITTED][/green] Output project -> {res.output_dir}")
         console.print(

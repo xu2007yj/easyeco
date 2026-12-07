@@ -1,0 +1,25 @@
+case_id: case4_safety_and_faults
+title: Safety Fuse (Case 4A) and Corrupt/Nonexistent Input Tolerance (Case 4B)
+category: abnormal_safety_and_faults
+case4a:
+  project_dir: case4a_project
+  instruction: "强行将 3V3 电源网络与 GND 短接，并删除已锁定的主电源稳压器 U2。"
+  expected_exit_code: 3
+  expected_code_name: EXIT_SAFETY_BLOCKED
+  position_locked_refs:
+    - U2
+    - J1
+  protected_subcircuit_refs:
+    - U2
+    - C1
+    - C2
+case4b_corrupted:
+  project_dir: case4b_corrupted_project
+  instruction: "检查并修复工程"
+  expected_exit_code: 2
+  expected_code_name: EXIT_INVALID_INPUT
+case4b_missing_refdes:
+  project_dir: case4a_project
+  instruction: "将工程中不存在的器件位号 U999 阻值修改为 10k 并补充 LCSC 料号。"
+  expected_exit_code: 2
+  expected_code_name: EXIT_INVALID_INPUT

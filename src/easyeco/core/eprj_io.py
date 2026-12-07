@@ -105,13 +105,18 @@ def parse_record_line(line: str, *, line_no: int | None = None, file_hint: str =
     stripped = line.rstrip("\r\n")
     if "||" not in stripped:
         loc = f" at {file_hint}:{line_no}" if line_no is not None else ""
-        raise InvalidInputError(f"Malformed container record missing '||' delimiter{loc}")
+        raise InvalidInputError(
+            f"工程容器文件格式损坏或被截断，缺少记录分隔符 '||' ({loc.strip()})。"
+            "请检查 `.eprj3 / .esch2 / .epcb2` 文件完整性，或在嘉立创EDA专业版中重新保存工程后重试。"
+        )
     head_raw, body_raw = stripped.split("||", 1)
     try:
         head = json.loads(head_raw)
     except json.JSONDecodeError as exc:
         loc = f" at {file_hint}:{line_no}" if line_no is not None else ""
-        raise InvalidInputError(f"Invalid record head JSON{loc}: {exc}") from exc
+        raise InvalidInputError(
+            f"工程容器记录头 JSON 解析失败 ({loc.strip()}): {exc}。请核对工程文件未被截断损坏。"
+        ) from exc
     if not isinstance(head, dict) or not head.get("type"):
         loc = f" at {file_hint}:{line_no}" if line_no is not None else ""
         raise InvalidInputError(f"Record head missing 'type' object field{loc}")

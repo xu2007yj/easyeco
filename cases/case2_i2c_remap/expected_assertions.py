@@ -66,13 +66,18 @@ def verify_case(
     assert after.resolve_pin_net("U1", "6") == "NRST"
     assert after.resolve_pin_net("U1", "19") == "GND"
 
-    # Pull-ups and I2C sensor connectivity must remain intact.
+    # Pull-ups and I2C sensor connectivity must remain intact (SHT40 DFN-4: 1=SDA, 2=SCL, 3=VDD, 4=VSS, 5=EPAD; ME6211 SOT-23-5: 5=VOUT, 4=NC).
+    assert after.resolve_pin_net("U2", "5") == "3V3"
+    assert after.resolve_pin_net("U2", "4") is None
     assert after.resolve_pin_net("R1", "1") == "I2C_SDA"
     assert after.resolve_pin_net("R1", "2") == "3V3"
     assert after.resolve_pin_net("R2", "1") == "I2C_SCL"
     assert after.resolve_pin_net("R2", "2") == "3V3"
-    assert after.resolve_pin_net("U3", "3") == "I2C_SDA"
-    assert after.resolve_pin_net("U3", "4") == "I2C_SCL"
+    assert after.resolve_pin_net("U3", "1") == "I2C_SDA"
+    assert after.resolve_pin_net("U3", "2") == "I2C_SCL"
+    assert after.resolve_pin_net("U3", "3") == "3V3"
+    assert after.resolve_pin_net("U3", "4") == "GND"
+    assert after.resolve_pin_net("U3", "5") == "GND"
     assert after.resolve_pin_net("R3", "2") == "NRST"
 
     # Protected Power and Crystal subcircuits must have zero topological/position hash change.
@@ -107,8 +112,12 @@ def verify_case(
             assert u1_nets.get("17") == "I2C_SDA", f"{label} U1.17 mismatch: {u1_nets}"
             assert _pin_nets_from_cli_netlist(netlist, "R1").get("1") == "I2C_SDA"
             assert _pin_nets_from_cli_netlist(netlist, "R2").get("1") == "I2C_SCL"
-            assert _pin_nets_from_cli_netlist(netlist, "U3").get("3") == "I2C_SDA"
-            assert _pin_nets_from_cli_netlist(netlist, "U3").get("4") == "I2C_SCL"
+            assert _pin_nets_from_cli_netlist(netlist, "U2").get("5") == "3V3"
+            assert _pin_nets_from_cli_netlist(netlist, "U3").get("1") == "I2C_SDA"
+            assert _pin_nets_from_cli_netlist(netlist, "U3").get("2") == "I2C_SCL"
+            assert _pin_nets_from_cli_netlist(netlist, "U3").get("3") == "3V3"
+            assert _pin_nets_from_cli_netlist(netlist, "U3").get("4") == "GND"
+            assert _pin_nets_from_cli_netlist(netlist, "U3").get("5") == "GND"
 
     return {
         "case_id": "case2_i2c_remap",

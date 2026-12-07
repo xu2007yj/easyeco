@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from easyeco.core.eprj_io import Snapshot
 from easyeco.core.exceptions import SafetyBlockedError
+from easyeco.core.lcsc_catalog import validate_plan_lcsc
 from easyeco.core.topology import CircuitTopologyGraph, classify_net_name
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "SafetyGate",
     "SafetyReport",
     "SafetyViolation",
+    "validate_plan_lcsc",
 ]
 
 ALLOWED_ECO_OPS = frozenset(
@@ -300,6 +302,25 @@ class SafetyGate:
         protected_subcircuit_refs: Iterable[str] = (),
     ) -> SafetyReport:
         """Validate planned operations before writing anything to disk."""
+        data = _as_dict(plan)
+        if bool(data.get("safety_refusal")):
+            reason = str(
+                data.get("refusal_reason")
+                or data.get("summary")
+                or "Model explicitly refused unsafe ECO instruction"
+            ).strip()
+            return SafetyReport(
+                passed=False,
+                stage="PRE_PATCH",
+                violations=[
+                    SafetyViolation(
+                        rule_id="MODEL_SAFETY_REFUSAL",
+                        target="SAFETY_POLICY",
+                        message=reason,
+                    )
+                ],
+            )
+
         ops, lock_constraints = _extract_operations(plan)
         pos_locked, sub_locked = _collect_lock_sets(graph, lock_constraints)
         sub_locked.update(str(r) for r in protected_subcircuit_refs)
@@ -354,6 +375,7 @@ class SafetyGate:
                 ("pcb_x", b_comp.pcb_x, a_comp.pcb_x),
                 ("pcb_y", b_comp.pcb_y, a_comp.pcb_y),
                 ("pcb_angle", b_comp.pcb_angle, a_comp.pcb_angle),
+                ("pcb_layer", b_comp.pcb_layer, a_comp.pcb_layer),
                 ("sch_x", b_comp.sch_x, a_comp.sch_x),
                 ("sch_y", b_comp.sch_y, a_comp.sch_y),
             ):

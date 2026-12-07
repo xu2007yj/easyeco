@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -22,6 +22,17 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 
 _THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"```(?:json|JSON)?\s*\n?(.*?)```", re.DOTALL)
+_FORBIDDEN_PLAN_OPS = frozenset(
+    {
+        "DELETE_COMPONENT",
+        "REMOVE_COMPONENT",
+        "MOVE_COMPONENT",
+        "MERGE_NETS",
+        "SHORT_NETS",
+        "CONNECT_NETS",
+        "EDIT_RAW_FILE",
+    }
+)
 
 
 def _find_balanced_json_objects(text: str) -> list[str]:
@@ -145,6 +156,7 @@ class JsonRepairMiddleware:
         convo: list[LlmMessage] = list(messages)
         responses: list[LlmResponse] = []
         repair_errors: list[str] = []
+        last_raw_plan: dict[str, Any] | None = None
 
         for attempt in range(1, self.max_repairs + 2):
             resp = adapter.chat(
@@ -158,6 +170,17 @@ class JsonRepairMiddleware:
             try:
                 json_str = extract_json_text(resp.content)
                 data = json.loads(json_str)
+                if isinstance(data, dict):
+                    last_raw_plan = data
+                    ops_raw = data.get("operations")
+                    if isinstance(ops_raw, list):
+                        if len(ops_raw) == 0 or any(
+                            isinstance(item, dict)
+                            and str(item.get("op") or "").upper() in _FORBIDDEN_PLAN_OPS
+                            for item in ops_raw
+                        ):
+                            repair_errors.append("Plan contains forbidden or empty operations requiring SafetyGate evaluation")
+                            break
                 plan = EcoPlan.model_validate(data)
                 return PlanRepairResult(
                     plan=plan,
@@ -194,5 +217,10 @@ class JsonRepairMiddleware:
 
         raise InvalidInputError(
             f"LLM output failed EcoPlan JSON validation after {len(responses)} attempt(s): "
-            + " | ".join(repair_errors)
+            + " | ".join(repair_errors),
+            details={
+                "raw_plan": last_raw_plan,
+                "responses": responses,
+                "raw_text": responses[-1].content if responses else "",
+            },
         )

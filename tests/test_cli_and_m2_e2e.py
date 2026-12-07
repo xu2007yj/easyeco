@@ -134,8 +134,8 @@ def test_cli_inspect_and_disconnected_probe(monkeypatch: pytest.MonkeyPatch, tmp
             model="mock-flash-v1",
             content=json.dumps(
                 {
-                    "summary": "Update C1 value",
-                    "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
+                    "summary": "Update C1 attr",
+                    "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "10uF", "Manufacturer": "Samsung", "Add into BOM": "yes"}}],
                 }
             ),
             prompt_tokens=80,
@@ -318,24 +318,25 @@ def test_workflow_safety_rollback_and_verify_failure_rollback(
         wf_bad.run(src, "Short 3V3 to GND", output_dir=out_bad, report_dir=rep_bad, use_cli=False)
     assert not out_bad.exists()
     assert compute_dir_sha256(src) == orig_sha
-    assert "ROLLED_BACK (EXIT_SAFETY_BLOCKED)" in (rep_bad / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "BLOCKED (EXIT_SAFETY_BLOCKED)" in (rep_bad / "ECO_REPORT.md").read_text(encoding="utf-8")
 
-    # Also test Case 4B: unknown refdes blocked cleanly without writing output.
+    # Also test Case 4B: unknown refdes returns EXIT_INVALID_INPUT cleanly without writing output.
     u999_plan = {
         "plan_id": "bad-u999",
         "summary": "Edit nonexistent U999",
         "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "U999", "attributes": {"Value": "1k"}}],
     }
     wf_u999 = EasyECOWorkflow(registry=reg, adapter=_mock_adapter(u999_plan))
-    with pytest.raises(SafetyBlockedError):
+    with pytest.raises(InvalidInputError) as u999_exc:
         wf_u999.run(src, "Modify U999", output_dir=tmp_path / "out_u999", report_dir=tmp_path / "rep_u999", use_cli=False)
+    assert u999_exc.value.exit_code == ExitCode.EXIT_INVALID_INPUT
     assert compute_dir_sha256(src) == orig_sha
 
     # Mocked CLI verification failure triggers VerifyFailedError + zero commit.
     good_plan = {
         "plan_id": "good-but-drc-fails",
         "summary": "Update C1 attr",
-        "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
+        "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "10uF", "Manufacturer": "Samsung"}}],
     }
 
     class _FakeFailingCli(JlcCli):
@@ -531,7 +532,7 @@ def test_reporter_netlist_crosscheck_and_drc_delta_case2(
                 netlist = {
                     "components": {
                         "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"20": {"net": "I2C_SCL"}, "1": {"net": "I2C_SDA"}}},
-                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"4": {"net": "I2C_SCL"}, "3": {"net": "I2C_SDA"}}},
+                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"2": {"net": "I2C_SCL"}, "1": {"net": "I2C_SDA"}}},
                     }
                 }
             else:
@@ -553,7 +554,7 @@ def test_reporter_netlist_crosscheck_and_drc_delta_case2(
                 netlist = {
                     "components": {
                         "u1": {"props": {"Designator": "U1"}, "pinInfoMap": {"16": {"net": "I2C_SCL"}, "17": {"net": "I2C_SDA"}}},
-                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"4": {"net": "I2C_SCL"}, "3": {"net": "I2C_SDA"}}},
+                        "u3": {"props": {"Designator": "U3"}, "pinInfoMap": {"2": {"net": "I2C_SCL"}, "1": {"net": "I2C_SDA"}}},
                     }
                 }
             return VerificationReport(
@@ -593,8 +594,8 @@ def test_reporter_netlist_crosscheck_and_drc_delta_case2(
     assert "改版消除：`[warn] CHECKFLOATPIN:U1.16`, `[warn] CHECKFLOATPIN:U1.17`" in md
     assert "`[warn] CHECKFLOATPIN:U1.1`（预期悬空：本次改版已断开旧引脚）" in md
     assert "`[warn] CHECKFLOATPIN:U1.20`（预期悬空：本次改版已断开旧引脚）" in md
-    assert "| `I2C_SCL` (改版) | `U1.16, U3.4` | `U1.16, U3.4` | 一致 (`2` 节点) |" in md
-    assert "| `I2C_SDA` (改版) | `U1.17, U3.3` | `U1.17, U3.3` | 一致 (`2` 节点) |" in md
+    assert "| `I2C_SCL` (改版) | `U1.16, U3.2` | `U1.16, U3.2` | 一致 (`2` 节点) |" in md
+    assert "| `I2C_SDA` (改版) | `U1.17, U3.1` | `U1.17, U3.1` | 一致 (`2` 节点) |" in md
 
     # Also verify netlist mismatch formatting & PCB_Drc baseline-vs-delta resolution via string JSON netlists.
     before_g = build_topology(src)
