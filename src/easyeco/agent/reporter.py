@@ -390,6 +390,7 @@ class ReportWriter:
             "instruction": instruction,
             "llm": {
                 "vendor": last_resp.vendor if last_resp else None,
+                "gateway": last_resp.gateway if last_resp else None,
                 "requested_model": last_resp.requested_model if last_resp else None,
                 "model": last_resp.model if last_resp else None,
                 "attempts": repair_attempts,
@@ -550,7 +551,8 @@ class ReportWriter:
             [
                 "## 一、模型规划遥测 (LLM Telemetry)",
                 "",
-                f"- **Vendor**：`{llm_info.get('vendor')}`",
+                f"- **模型原厂 (Vendor)**：`{llm_info.get('vendor')}`",
+                f"- **接入通道 (Gateway)**：`{llm_info.get('gateway') or 'direct'}`",
                 f"- **API 返回模型版本**：`{llm_info.get('model')}`",
                 f"- **JSON 修复轮次**：attempts=`{llm_info.get('attempts')}`, repaired=`{llm_info.get('repaired')}`",
                 f"- **Token 统计**：prompt=`{llm_info.get('prompt_tokens')}`, completion=`{llm_info.get('completion_tokens')}`, total=`{llm_info.get('total_tokens')}`, latency=`{llm_info.get('latency_ms')} ms`",

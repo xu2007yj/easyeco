@@ -608,9 +608,9 @@ def render_diff_summary_html(
       <div class="kpi-sub">JSON Repairs: {int(llm_info.get("attempts", 0))}</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-label">模型原厂与接入成本</div>
       <div class="kpi-val">{_esc(llm_info.get("vendor") or "-")}/{_esc(llm_info.get("model") or "-")}</div>
-      <div class="kpi-sub">Tokens: {int(llm_info.get("total_tokens", 0))} | Latency: {int(llm_info.get("latency_ms", 0))} ms</div>
+      <div class="kpi-sub">Gateway: {_esc(llm_info.get("gateway") or "direct")} | Tokens: {int(llm_info.get("total_tokens", 0))} | Latency: {int(llm_info.get("latency_ms", 0))} ms</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">锁定器件位移漂移</div>

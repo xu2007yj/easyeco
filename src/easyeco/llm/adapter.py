@@ -1,4 +1,4 @@
-"""Vendor-agnostic multi-provider LLM client adapter (OpenAI-compat, Anthropic, Gemini)."""
+"""Vendor-agnostic multi-provider LLM client adapter decoupling model origin `vendor` vs routing `gateway`."""
 
 from __future__ import annotations
 
@@ -15,12 +15,15 @@ from pydantic import BaseModel, Field
 from easyeco.core.exceptions import EasyECOError, InvalidInputError
 
 __all__ = [
+    "GatewayConfig",
     "LlmAdapter",
     "LlmMessage",
     "LlmResponse",
     "ProviderConfig",
     "ProviderRegistry",
     "ResolvedProvider",
+    "RouteConfig",
+    "VendorConfig",
     "load_dotenv_if_present",
     "redact_secrets",
 ]
@@ -30,11 +33,17 @@ _SECRET_MASK_RE = re.compile(
     re.IGNORECASE,
 )
 
+_GATEWAY_PRIORITY = ("direct", "wasu", "aliyun_bailian", "openrouter", "siliconflow")
+
 
 def redact_secrets(text: str, known_secrets: Sequence[str] = ()) -> str:
     """Mask bearer headers, known key strings, and common API key token patterns."""
     masked = _SECRET_MASK_RE.sub(
-        lambda m: f"{m.group(1)}[REDACTED]" if m.group(1).lower().startswith(("bearer", "key=", "x-api-key")) else "[REDACTED]",
+        lambda m: (
+            f"{m.group(1)}[REDACTED]"
+            if m.group(1).lower().startswith(("bearer", "key=", "x-api-key"))
+            else "[REDACTED]"
+        ),
         text,
     )
     for sec in known_secrets:
@@ -76,28 +85,52 @@ def load_dotenv_if_present(env_path: Path | str | None = None) -> Path | None:
     return None
 
 
-class ProviderConfig(BaseModel):
-    """Static definition of a single LLM vendor endpoint from `providers.yaml`."""
+class GatewayConfig(BaseModel):
+    """Shared aggregation gateway definition (never counted as a model vendor)."""
 
-    vendor: str
+    gateway: str
     protocol: Literal["openai_compat", "anthropic", "gemini"] = "openai_compat"
     base_url: str
     base_url_env: str | None = None
     api_key_env: str
+    chat_path: str = "/chat/completions"
+    extra_headers: dict[str, str] = Field(default_factory=dict)
+
+
+class RouteConfig(BaseModel):
+    """Route-specific binding under a model vendor (`direct` or gateway channel)."""
+
+    protocol: Literal["openai_compat", "anthropic", "gemini"] | None = None
+    base_url: str | None = None
+    base_url_env: str | None = None
+    api_key_env: str | None = None
     default_model: str
     supports_json_mode: bool = False
-    chat_path: str = "/chat/completions"
+    chat_path: str | None = None
     extra_headers: dict[str, str] = Field(default_factory=dict)
     omit_temperature: bool = False
     default_temperature: float | None = None
     max_tokens_cap: int | None = None
 
 
-class ResolvedProvider(BaseModel):
-    """Runtime-resolved provider settings including secret API key & target model."""
+class VendorConfig(BaseModel):
+    """Canonical model origin vendor specification containing one or more access routes."""
 
     vendor: str
-    protocol: Literal["openai_compat", "anthropic", "gemini"]
+    aliases: list[str] = Field(default_factory=list)
+    routes: dict[str, RouteConfig] = Field(default_factory=dict)
+
+
+# Backward-compatible flat type alias exported for callers/tests inspecting route settings.
+ProviderConfig = RouteConfig
+
+
+class ResolvedProvider(BaseModel):
+    """Runtime-resolved vendor + gateway endpoint settings including secret API key & model."""
+
+    vendor: str
+    gateway: str = "direct"
+    protocol: Literal["openai_compat", "anthropic", "gemini"] = "openai_compat"
     base_url: str
     api_key: str
     model: str
@@ -120,6 +153,7 @@ class LlmResponse(BaseModel):
     """Normalized response + exact audit metadata returned by an upstream LLM."""
 
     vendor: str
+    gateway: str = "direct"
     requested_model: str
     model: str
     content: str
@@ -132,11 +166,25 @@ class LlmResponse(BaseModel):
 
 
 class ProviderRegistry:
-    """Loads `providers.yaml` and resolves configured vendor credentials safely."""
+    """Loads `providers.yaml` and resolves `(vendor, gateway)` routes without confusing gateways as vendors."""
 
-    def __init__(self, providers: dict[str, ProviderConfig], default_vendor: str = "xiaomi") -> None:
-        self.providers = {k.lower(): v for k, v in providers.items()}
+    def __init__(
+        self,
+        vendors: dict[str, VendorConfig],
+        gateways: dict[str, GatewayConfig] | None = None,
+        *,
+        default_vendor: str = "xiaomi",
+        default_gateway: str = "auto",
+    ) -> None:
+        self.vendors = {k.lower(): v for k, v in vendors.items()}
+        self.gateways = {k.lower(): v for k, v in (gateways or {}).items()}
         self.default_vendor = default_vendor.lower()
+        self.default_gateway = default_gateway.lower()
+        self._aliases: dict[str, str] = {}
+        for canonical, cfg in self.vendors.items():
+            self._aliases[canonical] = canonical
+            for alias in cfg.aliases:
+                self._aliases[alias.strip().lower()] = canonical
 
     @classmethod
     def from_yaml(cls, path: Path | str | None = None) -> ProviderRegistry:
@@ -148,86 +196,211 @@ class ProviderRegistry:
         if not target.is_file():
             raise InvalidInputError(f"providers.yaml not found at: {target}")
         data = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
-        raw_providers = data.get("providers") or {}
-        parsed = {
-            name: ProviderConfig(vendor=cfg.get("vendor", name), **cfg)
-            if "vendor" not in cfg
-            else ProviderConfig(**cfg)
-            for name, cfg in raw_providers.items()
+
+        raw_gateways = data.get("gateways") or {}
+        parsed_gateways = {
+            name.lower(): GatewayConfig(gateway=cfg.get("gateway", name), **cfg)
+            if "gateway" not in cfg
+            else GatewayConfig(**cfg)
+            for name, cfg in raw_gateways.items()
         }
-        return cls(parsed, default_vendor=str(data.get("default_vendor") or "xiaomi"))
+
+        raw_vendors = data.get("vendors")
+        parsed_vendors: dict[str, VendorConfig] = {}
+        if isinstance(raw_vendors, dict):
+            for name, cfg in raw_vendors.items():
+                vname = str(cfg.get("vendor", name)).lower()
+                routes_raw = cfg.get("routes") or {}
+                routes = {rk.lower(): RouteConfig(**rv) for rk, rv in routes_raw.items()}
+                parsed_vendors[vname] = VendorConfig(
+                    vendor=vname,
+                    aliases=[str(a).lower() for a in (cfg.get("aliases") or [])],
+                    routes=routes,
+                )
+        else:
+            # Support legacy flat `providers:` YAML structure cleanly as single-direct-route vendors.
+            for name, cfg in (data.get("providers") or {}).items():
+                vname = str(cfg.get("vendor", name)).lower()
+                parsed_vendors[vname] = VendorConfig(
+                    vendor=vname,
+                    routes={"direct": RouteConfig(**{k: v for k, v in cfg.items() if k != "vendor"})},
+                )
+
+        return cls(
+            parsed_vendors,
+            parsed_gateways,
+            default_vendor=str(data.get("default_vendor") or "xiaomi"),
+            default_gateway=str(data.get("default_gateway") or "auto"),
+        )
+
+    def canonical_vendor(self, vendor: str) -> str:
+        """Resolve an alias (e.g. `qwen` -> `alibaba`, `gemini` -> `google`) or raise if unknown."""
+        key = (vendor or "").strip().lower()
+        if key in self._aliases:
+            return self._aliases[key]
+        if key in self.gateways:
+            raise InvalidInputError(
+                f"'{key}' 是聚合路由网关 (gateway)，不能作为模型原厂 (vendor) 计分；请指定具体原厂名称（如 deepseek/alibaba/zhipu 等）并配合 --gateway {key}。"
+            )
+        raise InvalidInputError(
+            f"Unknown model vendor '{vendor}'. Supported vendors: {', '.join(self.list_vendors())}"
+        )
 
     def list_vendors(self) -> list[str]:
-        return sorted(self.providers.keys())
+        """Return deduplicated sorted canonical model origin vendor names."""
+        return sorted(self.vendors.keys())
 
-    def configured_vendors(self, *, include_local_ollama: bool = False) -> list[str]:
+    def list_gateways(self) -> list[str]:
+        """Return configured aggregation gateway names (excluding `direct`)."""
+        return sorted(self.gateways.keys())
+
+    def all_known_api_key_envs(self) -> set[str]:
+        """Return every env variable name holding an API secret across vendors & gateways."""
+        envs = {gw.api_key_env for gw in self.gateways.values() if gw.api_key_env}
+        for v in self.vendors.values():
+            for r in v.routes.values():
+                if r.api_key_env:
+                    envs.add(r.api_key_env)
+        return envs
+
+    def _route_env_creds(self, route_name: str, route: RouteConfig) -> tuple[str | None, str | None, GatewayConfig | None]:
+        gw_cfg = self.gateways.get(route_name)
+        api_env = route.api_key_env or (gw_cfg.api_key_env if gw_cfg else None)
+        url_env = route.base_url_env or (gw_cfg.base_url_env if gw_cfg else None)
+        return api_env, url_env, gw_cfg
+
+    def _route_is_configured(self, route_name: str, route: RouteConfig) -> bool:
+        api_env, _, _ = self._route_env_creds(route_name, route)
+        return bool(api_env and os.environ.get(api_env, "").strip())
+
+    def configured_gateways(self) -> list[str]:
+        """Return configured gateway keys present in environment / `.env`."""
         load_dotenv_if_present()
+        return [
+            name
+            for name, cfg in sorted(self.gateways.items())
+            if cfg.api_key_env and os.environ.get(cfg.api_key_env, "").strip()
+        ]
+
+    def configured_vendors(
+        self,
+        *,
+        gateway: str = "auto",
+        include_local_ollama: bool = False,
+    ) -> list[str]:
+        """Return canonical model vendors reachable through configured credentials."""
+        load_dotenv_if_present()
+        gw_mode = (gateway or "auto").strip().lower()
         out: list[str] = []
-        for name, cfg in sorted(self.providers.items()):
-            if cfg.vendor == "ollama":
-                has_explicit_ollama = bool(
-                    os.environ.get(cfg.api_key_env, "").strip()
-                    or (cfg.base_url_env and os.environ.get(cfg.base_url_env, "").strip())
-                )
-                if include_local_ollama or has_explicit_ollama:
-                    out.append(name)
-            elif os.environ.get(cfg.api_key_env, "").strip():
-                out.append(name)
+        for canonical in self.list_vendors():
+            cfg = self.vendors[canonical]
+            if gw_mode == "auto":
+                ordered_routes = self._ordered_route_names(cfg)
+                if any(self._route_is_configured(rname, cfg.routes[rname]) for rname in ordered_routes):
+                    out.append(canonical)
+            else:
+                r = cfg.routes.get(gw_mode)
+                if r is not None and self._route_is_configured(gw_mode, r):
+                    out.append(canonical)
         return out
+
+    @staticmethod
+    def _ordered_route_names(cfg: VendorConfig) -> list[str]:
+        known = [r for r in _GATEWAY_PRIORITY if r in cfg.routes]
+        extra = [r for r in sorted(cfg.routes) if r not in known]
+        return known + extra
 
     def resolve(
         self,
         vendor: str | None = None,
         *,
+        gateway: str | None = None,
         model: str | None = None,
         base_url: str | None = None,
         api_key: str | None = None,
     ) -> ResolvedProvider:
         load_dotenv_if_present()
-        chosen = (vendor or "").strip().lower()
-        if not chosen:
-            avail = self.configured_vendors()
-            if self.default_vendor in avail:
-                chosen = self.default_vendor
+        raw_v = (vendor or "").strip().lower()
+        gw_req = (gateway or self.default_gateway or "auto").strip().lower()
+
+        if not raw_v:
+            avail = self.configured_vendors(gateway=gw_req)
+            def_can = self._aliases.get(self.default_vendor, self.default_vendor)
+            if def_can in avail:
+                chosen = def_can
             elif avail:
                 chosen = avail[0]
             else:
-                chosen = self.default_vendor
+                chosen = def_can
+        else:
+            chosen = self.canonical_vendor(raw_v)
 
-        cfg = self.providers.get(chosen)
-        if cfg is None:
+        v_cfg = self.vendors[chosen]
+        route_name: str | None = None
+
+        if gw_req == "auto":
+            for cand in self._ordered_route_names(v_cfg):
+                if api_key or self._route_is_configured(cand, v_cfg.routes[cand]):
+                    route_name = cand
+                    break
+            if route_name is None:
+                needed = []
+                for cand in self._ordered_route_names(v_cfg):
+                    api_env, _, _ = self._route_env_creds(cand, v_cfg.routes[cand])
+                    if api_env:
+                        needed.append(f"{cand}:{api_env}")
+                raise InvalidInputError(
+                    f"Missing API key for vendor '{chosen}' (gateway=auto). Set one of: {', '.join(needed)}"
+                )
+        else:
+            if gw_req not in v_cfg.routes:
+                avail_routes = ", ".join(self._ordered_route_names(v_cfg))
+                raise InvalidInputError(
+                    f"Vendor '{chosen}' does not support gateway '{gw_req}'. Available routes: [{avail_routes}]"
+                )
+            route_name = gw_req
+
+        route = v_cfg.routes[route_name]
+        api_env, url_env, gw_cfg = self._route_env_creds(route_name, route)
+
+        resolved_key = (api_key or "").strip() or (
+            os.environ.get(api_env, "").strip() if api_env else ""
+        )
+        if not resolved_key:
             raise InvalidInputError(
-                f"Unknown LLM vendor '{chosen}'. Configured specs: {', '.join(self.list_vendors())}"
+                f"Missing API key for vendor '{chosen}' via gateway '{route_name}': set environment variable {api_env} or add it to .env."
             )
 
+        base_fallback = route.base_url or (gw_cfg.base_url if gw_cfg else "")
         resolved_url = (
             (base_url or "").strip()
-            or (os.environ.get(cfg.base_url_env, "").strip() if cfg.base_url_env else "")
-            or cfg.base_url
+            or (os.environ.get(url_env, "").strip() if url_env else "")
+            or base_fallback
         ).rstrip("/")
+        if not resolved_url:
+            raise InvalidInputError(f"Missing base_url for vendor '{chosen}' gateway '{route_name}'")
 
-        resolved_key = (api_key or "").strip() or os.environ.get(cfg.api_key_env, "").strip()
-        if not resolved_key:
-            if cfg.vendor == "ollama":
-                resolved_key = "ollama"
-            else:
-                raise InvalidInputError(
-                    f"Missing API key for vendor '{cfg.vendor}': set environment variable {cfg.api_key_env} or add it to .env."
-                )
+        protocol = route.protocol or (gw_cfg.protocol if gw_cfg else "openai_compat")
+        chat_path = route.chat_path or (gw_cfg.chat_path if gw_cfg else "/chat/completions")
+        extra_headers = {
+            **(gw_cfg.extra_headers if gw_cfg else {}),
+            **route.extra_headers,
+        }
+        resolved_model = (model or "").strip() or route.default_model
 
-        resolved_model = (model or "").strip() or cfg.default_model
         return ResolvedProvider(
-            vendor=cfg.vendor,
-            protocol=cfg.protocol,
+            vendor=chosen,
+            gateway=route_name,
+            protocol=protocol,
             base_url=resolved_url,
             api_key=resolved_key,
             model=resolved_model,
-            supports_json_mode=cfg.supports_json_mode,
-            chat_path=cfg.chat_path,
-            extra_headers=dict(cfg.extra_headers),
-            omit_temperature=cfg.omit_temperature,
-            default_temperature=cfg.default_temperature,
-            max_tokens_cap=cfg.max_tokens_cap,
+            supports_json_mode=route.supports_json_mode,
+            chat_path=chat_path,
+            extra_headers=extra_headers,
+            omit_temperature=route.omit_temperature,
+            default_temperature=route.default_temperature,
+            max_tokens_cap=route.max_tokens_cap,
         )
 
 
@@ -308,7 +481,7 @@ class LlmAdapter:
                 if resp.status_code >= 400:
                     body_preview = _redact_secrets(resp.text[:500], [provider.api_key])
                     raise EasyECOError(
-                        f"LLM API error from vendor '{provider.vendor}' (HTTP {resp.status_code}): {body_preview}",
+                        f"LLM API error from vendor '{provider.vendor}' (gateway={provider.gateway}, HTTP {resp.status_code}): {body_preview}",
                     )
                 data = resp.json()
                 break
@@ -318,7 +491,7 @@ class LlmAdapter:
                     continue
                 msg = _redact_secrets(str(exc), [provider.api_key])
                 raise EasyECOError(
-                    f"Network/HTTP error calling LLM vendor '{provider.vendor}': {msg}",
+                    f"Network/HTTP error calling vendor '{provider.vendor}' (gateway={provider.gateway}): {msg}",
                 ) from exc
             finally:
                 if own_client:
@@ -359,6 +532,7 @@ class LlmAdapter:
                 "x-api-key": provider.api_key,
                 "anthropic-version": "2023-06-01",
                 "Content-Type": "application/json",
+                **provider.extra_headers,
             }
             sys_parts = [m.content for m in messages if m.role == "system"]
             non_sys = [{"role": m.role, "content": m.content} for m in messages if m.role != "system"]
@@ -374,7 +548,7 @@ class LlmAdapter:
 
         if provider.protocol == "gemini":
             url = f"{provider.base_url}/models/{provider.model}:generateContent?key={provider.api_key}"
-            headers = {"Content-Type": "application/json"}
+            headers = {"Content-Type": "application/json", **provider.extra_headers}
             sys_parts = [m.content for m in messages if m.role == "system"]
             contents = [
                 {
@@ -407,7 +581,7 @@ class LlmAdapter:
             choices = data.get("choices") or []
             if not choices:
                 raise EasyECOError(
-                    f"Empty choices in response from vendor '{provider.vendor}'",
+                    f"Empty choices in response from vendor '{provider.vendor}' (gateway={provider.gateway})",
                 )
             msg = choices[0].get("message") or {}
             raw_content = msg.get("content")
@@ -429,6 +603,7 @@ class LlmAdapter:
             tt = int(usage.get("total_tokens") or (pt + ct))
             return LlmResponse(
                 vendor=provider.vendor,
+                gateway=provider.gateway,
                 requested_model=provider.model,
                 model=str(data.get("model") or provider.model),
                 content=content.strip(),
@@ -448,6 +623,7 @@ class LlmAdapter:
             ct = int(usage.get("output_tokens") or 0)
             return LlmResponse(
                 vendor=provider.vendor,
+                gateway=provider.gateway,
                 requested_model=provider.model,
                 model=str(data.get("model") or provider.model),
                 content="\n".join(texts).strip(),
@@ -463,7 +639,7 @@ class LlmAdapter:
             candidates = data.get("candidates") or []
             if not candidates:
                 raise EasyECOError(
-                    f"Empty candidates in response from vendor '{provider.vendor}'",
+                    f"Empty candidates in response from vendor '{provider.vendor}' (gateway={provider.gateway})",
                 )
             parts = ((candidates[0].get("content") or {}).get("parts")) or []
             texts = [str(p.get("text") or "") for p in parts if isinstance(p, dict)]
@@ -473,6 +649,7 @@ class LlmAdapter:
             tt = int(meta.get("totalTokenCount") or (pt + ct))
             return LlmResponse(
                 vendor=provider.vendor,
+                gateway=provider.gateway,
                 requested_model=provider.model,
                 model=str(data.get("modelVersion") or provider.model),
                 content="\n".join(texts).strip(),

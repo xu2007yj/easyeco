@@ -60,10 +60,17 @@ def probe(
         caps = cli.probe_capabilities()
         registry = ProviderRegistry.from_yaml()
         configured = registry.configured_vendors()
+        resolved_routes = []
+        for vid in configured:
+            rp = registry.resolve(vid, gateway="auto")
+            resolved_routes.append({"vendor": rp.vendor, "gateway": rp.gateway, "default_model": rp.model})
 
         payload = {
             "cli": caps.model_dump(),
             "configured_llm_vendors": configured,
+            "configured_routes": resolved_routes,
+            "configured_gateways": registry.configured_gateways(),
+            "supported_gateways": registry.list_gateways(),
             "all_supported_vendors": registry.list_vendors(),
         }
         if json_out:
@@ -73,7 +80,8 @@ def probe(
             console.print(f"[bold]Bridge Connected:[/bold] {caps.bridge_connected} (mode={caps.mode})")
             if not caps.available and caps.error:
                 console.print(f"[yellow]Hint:[/yellow] {caps.error}")
-            console.print(f"[bold]Configured LLM Vendors:[/bold] {', '.join(configured) or 'None'}")
+            route_desc = ", ".join(f"{r['vendor']}({r['gateway']})" for r in resolved_routes)
+            console.print(f"[bold]Configured Model Vendors:[/bold] {route_desc or 'None'}")
 
         if not caps.available:
             raise typer.Exit(code=int(ExitCode.EXIT_VERIFY_FAILED))
@@ -166,8 +174,9 @@ def run(
     instruction: str = typer.Option(..., "--instruction", "-i", help="Natural-language ECO request."),
     out: Path = typer.Option(..., "--out", "-o", help="Output directory for modified project."),
     report_dir: Optional[Path] = typer.Option(None, "--report-dir", help="Directory for ECO reports."),
-    vendor: Optional[str] = typer.Option(None, "--vendor", help="LLM vendor name from providers.yaml."),
-    model: Optional[str] = typer.Option(None, "--model", help="Model override for the chosen vendor."),
+    vendor: Optional[str] = typer.Option(None, "--vendor", help="Model vendor origin name (e.g. xiaomi, deepseek, alibaba)."),
+    gateway: str = typer.Option("auto", "--gateway", help="Access route: auto | direct | wasu | aliyun_bailian | openrouter | siliconflow."),
+    model: Optional[str] = typer.Option(None, "--model", help="Model override for the chosen vendor/gateway."),
     lock_pos: Optional[str] = typer.Option(None, "--lock-pos", help="Comma-separated position-locked refdes."),
     lock_subcircuit: Optional[str] = typer.Option(
         None, "--lock-subcircuit", help="Comma-separated protected subcircuit refdes."
@@ -189,6 +198,7 @@ def run(
             output_dir=out,
             report_dir=report_dir,
             vendor=vendor,
+            gateway=gateway,
             model=model,
             strict_dfm=strict_dfm,
             position_locked_refs=_parse_csv_refs(lock_pos),
@@ -199,7 +209,7 @@ def run(
         )
         console.print(f"[green][COMMITTED][/green] Output project -> {res.output_dir}")
         console.print(
-            f"Model: {res.llm_vendor}/{res.llm_model} | Tokens: {res.llm_total_tokens} | Latency: {res.llm_latency_ms} ms"
+            f"Vendor: {res.llm_vendor} (gateway={res.llm_gateway or 'direct'}) | Model: {res.llm_model} | Tokens: {res.llm_total_tokens} | Latency: {res.llm_latency_ms} ms"
         )
         console.print(f"Reports: {res.report_dir}")
     except EasyECOError as exc:
@@ -212,7 +222,12 @@ def bench_run(
     vendors: Optional[str] = typer.Option(
         None,
         "--vendors",
-        help="Comma-separated LLM vendors to evaluate (defaults to all configured cloud vendors).",
+        help="Comma-separated model vendors to evaluate (defaults to all reachable via configured keys/gateways).",
+    ),
+    gateway: str = typer.Option(
+        "auto",
+        "--gateway",
+        help="Routing gateway policy: auto | direct | wasu | aliyun_bailian | openrouter | siliconflow.",
     ),
     models: Optional[str] = typer.Option(
         None,
@@ -282,6 +297,7 @@ def bench_run(
         runner_obj = BenchmarkRunner(adapter=LlmAdapter(timeout_s=timeout_s))
         summaries = runner_obj.run_all(
             vendors=vendor_list,
+            gateway=gateway,
             model_overrides=model_overrides,
             results_dir=out_dir,
             cases=selected_specs,
@@ -295,6 +311,7 @@ def bench_run(
 
         table = Table(title="EasyECO Benchmark Matrix Summary")
         table.add_column("Vendor")
+        table.add_column("Gateway")
         table.add_column("Model(s)")
         table.add_column("CLI")
         table.add_column("Passed")
@@ -304,6 +321,7 @@ def bench_run(
         for s in summaries:
             table.add_row(
                 s.vendor,
+                s.gateway,
                 ", ".join(s.model_versions_observed) or s.requested_model,
                 "YES" if s.use_cli else "no-cli",
                 f"{s.passed_cases}/{s.total_cases}",

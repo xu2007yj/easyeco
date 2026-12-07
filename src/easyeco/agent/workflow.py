@@ -84,6 +84,7 @@ class WorkflowResult(BaseModel):
     boms: BomExportResult | None = None
     report_paths: dict[str, str] = Field(default_factory=dict)
     llm_vendor: str | None = None
+    llm_gateway: str | None = None
     llm_model: str | None = None
     llm_total_tokens: int = 0
     llm_latency_ms: int = 0
@@ -223,6 +224,7 @@ class EasyECOWorkflow:
         output_dir: Path | str,
         report_dir: Path | str | None = None,
         vendor: str | None = None,
+        gateway: str = "auto",
         model: str | None = None,
         strict_dfm: bool = False,
         position_locked_refs: Sequence[str] = (),
@@ -328,7 +330,7 @@ class EasyECOWorkflow:
                     )
                 else:
                     reg = self.registry or ProviderRegistry.from_yaml()
-                    resolved = reg.resolve(vendor, model=model)
+                    resolved = reg.resolve(vendor, gateway=gateway, model=model)
                     if round_idx == 1:
                         messages = build_planning_messages(
                             before_graph.summary_for_llm(),
@@ -421,7 +423,7 @@ class EasyECOWorkflow:
                     states.append(
                         _state_entry(
                             "PLAN",
-                            f"round={round_idx}/{max_rounds} vendor={resolved.vendor} model={llm_responses[-1].model} ops={len(plan.operations)}",
+                            f"round={round_idx}/{max_rounds} vendor={resolved.vendor} gateway={resolved.gateway} model={llm_responses[-1].model} ops={len(plan.operations)}",
                         )
                     )
 
@@ -632,6 +634,7 @@ class EasyECOWorkflow:
                 boms=boms,
                 report_paths={k: v.as_posix() for k, v in report_paths.items()},
                 llm_vendor=last_resp.vendor if last_resp else None,
+                llm_gateway=last_resp.gateway if last_resp else None,
                 llm_model=last_resp.model if last_resp else None,
                 llm_total_tokens=sum(r.total_tokens for r in llm_responses),
                 llm_latency_ms=sum(r.latency_ms for r in llm_responses),
