@@ -54,7 +54,7 @@ def detect_git_state(repo_root: Path | str) -> tuple[str, bool, list[str]]:
     git_sha = (sha_proc.stdout or "").strip() if sha_proc.returncode == 0 else "unknown"
 
     st_proc = subprocess.run(
-        ["git", "status", "--porcelain"],
+        ["git", "status", "--porcelain", "-uall"],
         cwd=str(root),
         capture_output=True,
         text=True,
