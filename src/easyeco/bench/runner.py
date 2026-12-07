@@ -182,6 +182,7 @@ def get_default_bench_cases(repo_root: Path | str | None = None) -> list[BenchCa
 def _build_repro_command(
     spec: BenchCaseSpec,
     vendor: str,
+    gateway: str,
     model: str | None,
     *,
     use_cli: bool,
@@ -209,7 +210,7 @@ def _build_repro_command(
     if not use_cli:
         parts.append("--no-cli")
     if spec.uses_llm:
-        parts.extend(["--vendor", vendor])
+        parts.extend(["--vendor", vendor, "--gateway", gateway])
         if model:
             parts.extend(["--model", model])
     return " ".join(shlex.quote(p) for p in parts)
@@ -218,8 +219,8 @@ def _build_repro_command(
 def _collect_known_secrets(registry: ProviderRegistry) -> list[str]:
     load_dotenv_if_present()
     secrets: list[str] = []
-    for cfg in registry.providers.values():
-        val = os.environ.get(cfg.api_key_env, "").strip()
+    for env_name in sorted(registry.all_known_api_key_envs()):
+        val = os.environ.get(env_name, "").strip()
         if val and len(val) >= 6:
             secrets.append(val)
     return secrets
@@ -261,6 +262,7 @@ class BenchmarkRunner:
         self,
         vendor: str,
         *,
+        gateway: str = "auto",
         model: str | None = None,
         results_dir: Path | str = "benchmarks/results",
         cases: Sequence[BenchCaseSpec] | None = None,
@@ -280,7 +282,7 @@ class BenchmarkRunner:
         if use_cli:
             self.cli.ensure_client_connected()
 
-        resolved = self.registry.resolve(vendor, model=model)
+        resolved = self.registry.resolve(vendor, gateway=gateway, model=model)
         known_secrets = _collect_known_secrets(self.registry)
         selected_cases = list(cases) if cases is not None else get_default_bench_cases(self.repo_root)
 
@@ -298,6 +300,7 @@ class BenchmarkRunner:
                 if (
                     old.git_commit_sha == git_sha
                     and old.use_cli == use_cli
+                    and old.gateway == resolved.gateway
                     and old.requested_model == resolved.model
                 ):
                     for item in old.cases:
@@ -310,15 +313,21 @@ class BenchmarkRunner:
         for spec in selected_cases:
             if spec.case_id in prior_passed:
                 if progress_cb:
-                    progress_cb(f"[{resolved.vendor}] RESUME SKIP {spec.case_id} (cached PASS)")
+                    progress_cb(
+                        f"[{resolved.vendor} via {resolved.gateway}] RESUME SKIP {spec.case_id} (cached PASS)"
+                    )
                 results.append(prior_passed[spec.case_id])
                 continue
 
             if progress_cb:
-                progress_cb(f"[{resolved.vendor}] RUN {spec.case_id} (cli={use_cli}, model={resolved.model})")
+                progress_cb(
+                    f"[{resolved.vendor} via {resolved.gateway}] RUN {spec.case_id} "
+                    f"(cli={use_cli}, model={resolved.model})"
+                )
             case_res = self._run_single_case(
                 spec=spec,
                 vendor=resolved.vendor,
+                gateway=resolved.gateway,
                 requested_model=resolved.model,
                 vendor_dir=vendor_dir,
                 git_sha=git_sha,
@@ -330,7 +339,7 @@ class BenchmarkRunner:
             results.append(case_res)
             if progress_cb:
                 progress_cb(
-                    f"[{resolved.vendor}] DONE {spec.case_id}: passed={case_res.passed} "
+                    f"[{resolved.vendor} via {resolved.gateway}] DONE {spec.case_id}: passed={case_res.passed} "
                     f"exit={case_res.actual_exit_code}/{case_res.expected_exit_code} "
                     f"model={case_res.model_version} rounds={case_res.heal_rounds} wall={case_res.wall_ms}ms"
                 )
@@ -338,6 +347,7 @@ class BenchmarkRunner:
             # Checkpoint summary.json after each case so --resume never loses completed runs.
             partial = self._build_vendor_summary(
                 vendor=resolved.vendor,
+                gateway=resolved.gateway,
                 requested_model=resolved.model,
                 git_sha=git_sha,
                 git_dirty=git_dirty,
@@ -349,6 +359,7 @@ class BenchmarkRunner:
 
         final_summary = self._build_vendor_summary(
             vendor=resolved.vendor,
+            gateway=resolved.gateway,
             requested_model=resolved.model,
             git_sha=git_sha,
             git_dirty=git_dirty,
@@ -363,6 +374,7 @@ class BenchmarkRunner:
         self,
         *,
         vendors: Sequence[str] | None = None,
+        gateway: str = "auto",
         model_overrides: dict[str, str] | None = None,
         results_dir: Path | str = "benchmarks/results",
         cases: Sequence[BenchCaseSpec] | None = None,
@@ -372,25 +384,29 @@ class BenchmarkRunner:
         use_baseline_cache: bool = True,
         progress_cb: Callable[[str], None] | None = None,
     ) -> list[VendorBenchSummary]:
-        target_vendors = list(vendors) if vendors else self.registry.configured_vendors(include_local_ollama=False)
+        target_vendors = list(vendors) if vendors else self.registry.configured_vendors(gateway=gateway)
         if not target_vendors:
             raise InvalidInputError(
-                "未检测到可用 LLM 厂商 API Key，请在 .env 中配置或显式传入 --vendors。"
+                "未检测到可用 LLM 原厂直连或聚合网关 API Key，请在 .env 中配置或显式传入 --vendors。"
             )
         dedup_vendors: list[str] = []
         seen: set[str] = set()
         for raw_v in target_vendors:
-            norm = raw_v.strip().lower()
-            if norm and norm not in seen:
-                seen.add(norm)
-                dedup_vendors.append(norm)
+            canon = self.registry.canonical_vendor(raw_v)
+            if canon not in seen:
+                seen.add(canon)
+                dedup_vendors.append(canon)
 
-        overrides = {k.lower(): v for k, v in (model_overrides or {}).items()}
+        overrides: dict[str, str] = {}
+        for k, v in (model_overrides or {}).items():
+            overrides[self.registry.canonical_vendor(k)] = v
+
         summaries: list[VendorBenchSummary] = []
         for vid in dedup_vendors:
             summaries.append(
                 self.run_vendor(
                     vid,
+                    gateway=gateway,
                     model=overrides.get(vid),
                     results_dir=results_dir,
                     cases=cases,
@@ -408,6 +424,7 @@ class BenchmarkRunner:
         *,
         spec: BenchCaseSpec,
         vendor: str,
+        gateway: str,
         requested_model: str,
         vendor_dir: Path,
         git_sha: str,
@@ -422,7 +439,7 @@ class BenchmarkRunner:
         if case_rep_dir.exists():
             shutil.rmtree(case_rep_dir)
         case_rep_dir.mkdir(parents=True, exist_ok=True)
-        repro_cmd = _build_repro_command(spec, vendor, requested_model, use_cli=use_cli)
+        repro_cmd = _build_repro_command(spec, vendor, gateway, requested_model, use_cli=use_cli)
 
         with tempfile.TemporaryDirectory(prefix=f"easyeco_bench_{vendor}_{spec.case_id}_") as tmp_s:
             tmp_root = Path(tmp_s)
@@ -461,6 +478,7 @@ class BenchmarkRunner:
                     output_dir=out_dir,
                     report_dir=case_rep_dir,
                     vendor=vendor,
+                    gateway=gateway,
                     model=requested_model,
                     strict_dfm=spec.strict_dfm,
                     position_locked_refs=spec.position_locked_refs,
@@ -568,6 +586,7 @@ class BenchmarkRunner:
                 title=spec.title,
                 category=spec.category,
                 vendor=vendor,
+                gateway=gateway if spec.uses_llm else "deterministic",
                 requested_model=requested_model if spec.uses_llm else "deterministic-parser",
                 model_version=model_ver,
                 git_commit_sha=git_sha,
@@ -601,6 +620,7 @@ class BenchmarkRunner:
     def _build_vendor_summary(
         *,
         vendor: str,
+        gateway: str,
         requested_model: str,
         git_sha: str,
         git_dirty: bool,
@@ -624,6 +644,7 @@ class BenchmarkRunner:
         total_n = len(results)
         return VendorBenchSummary(
             vendor=vendor,
+            gateway=gateway,
             requested_model=requested_model,
             model_versions_observed=models_obs,
             git_commit_sha=git_sha,

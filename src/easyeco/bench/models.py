@@ -36,6 +36,7 @@ class BenchCaseResult(BaseModel):
     title: str
     category: Literal["normal", "abnormal"]
     vendor: str
+    gateway: str = "direct"
     requested_model: str
     model_version: str
     git_commit_sha: str
@@ -70,6 +71,7 @@ class VendorBenchSummary(BaseModel):
 
     schema_version: str = "easyeco-bench/v1"
     vendor: str
+    gateway: str = "direct"
     requested_model: str
     model_versions_observed: list[str] = Field(default_factory=list)
     git_commit_sha: str

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Sequence
 
 from easyeco.bench.models import VendorBenchSummary
+from easyeco.llm.adapter import ProviderRegistry
 
 __all__ = [
     "generate_benchmark_report",
@@ -15,25 +16,71 @@ __all__ = [
     "render_benchmark_report",
 ]
 
+_BUILTIN_ALIASES = {
+    "qwen": "alibaba",
+    "glm": "zhipu",
+    "kimi": "moonshot",
+    "volcengine": "bytedance",
+    "doubao": "bytedance",
+    "hunyuan": "tencent",
+    "ernie": "baidu",
+    "claude": "anthropic",
+    "gemini": "google",
+    "grok": "xai",
+    "llama": "meta",
+    "yi": "01ai",
+}
+_GATEWAY_NAMES = frozenset({"wasu", "aliyun_bailian", "openrouter", "siliconflow"})
 
-def load_vendor_summaries(results_dir: Path | str) -> list[VendorBenchSummary]:
-    """Load persisted `summary.json` records sorted deterministically by vendor ID."""
+
+def load_vendor_summaries(
+    results_dir: Path | str,
+    *,
+    registry: ProviderRegistry | None = None,
+) -> list[VendorBenchSummary]:
+    """Load persisted `summary.json` records strictly deduplicated by true model `vendor`."""
     root = Path(results_dir)
     if not root.is_dir():
         return []
+    alias_map = dict(_BUILTIN_ALIASES)
+    gateways = set(_GATEWAY_NAMES)
+    if registry is None:
+        yaml_p = Path(__file__).resolve().parents[3] / "providers.yaml"
+        if yaml_p.is_file():
+            try:
+                registry = ProviderRegistry.from_yaml(yaml_p)
+            except Exception:
+                registry = None
+    if registry is not None:
+        gateways.update(registry.list_gateways())
+        for v in registry.list_vendors():
+            alias_map[v] = v
+            for a in registry.vendors[v].aliases:
+                alias_map[a] = v
+
     by_vendor: dict[str, VendorBenchSummary] = {}
     for summary_file in sorted(root.glob("*/summary.json")):
         try:
             summary = VendorBenchSummary.model_validate_json(summary_file.read_text(encoding="utf-8"))
         except Exception:
             continue
-        vid = summary.vendor.strip().lower()
-        # Single vendor counted strictly once (keep CLI-verified or newest timestamp).
+        raw_vid = summary.vendor.strip().lower()
+        if raw_vid in gateways:
+            # Never count aggregation gateways (e.g. wasu/openrouter/siliconflow) as model vendors.
+            continue
+        vid = alias_map.get(raw_vid, raw_vid)
+        if vid != summary.vendor:
+            summary = summary.model_copy(update={"vendor": vid})
+        # Single vendor counted strictly once (prefer CLI-verified, then direct over proxy, then latest).
         prev = by_vendor.get(vid)
         if prev is None:
             by_vendor[vid] = summary
         elif (summary.use_cli and not prev.use_cli) or (
-            summary.use_cli == prev.use_cli and summary.generated_at >= prev.generated_at
+            summary.use_cli == prev.use_cli
+            and (
+                (summary.all_passed and not prev.all_passed)
+                or (summary.all_passed == prev.all_passed and summary.generated_at >= prev.generated_at)
+            )
         ):
             by_vendor[vid] = summary
     return [by_vendor[k] for k in sorted(by_vendor)]
@@ -100,15 +147,15 @@ def render_benchmark_report(
 
     lines.extend(
         [
-            "## 一、厂商级总览榜（单厂商严格仅计一次）",
+            "## 一、厂商级总览榜（按模型原厂严格去重，网关仅作路由标注）",
             "",
-            "| 厂商 (`vendor`) | API 实测模型版本 (`model_version`) | 核验模式 | Git SHA | 工作区 | 通过样例 | 自修复总轮次 | 平均推理耗时 | 总 Tokens | 整组判定 |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            "| 模型原厂 (`vendor`) | 接入通道 (`gateway`) | API 实测模型版本 (`model_version`) | 核验模式 | Git SHA | 工作区 | 通过样例 | 自修复总轮次 | 平均推理耗时 | 总 Tokens | 整组判定 |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
     )
 
     if not filtered:
-        lines.append("| - | - | - | - | - | - | - | - | - | 暂无压测存档 |")
+        lines.append("| - | - | - | - | - | - | - | - | - | - | 暂无压测存档 |")
     else:
         for s in filtered:
             mode_txt = "真实 CLI 闭环 (`use_cli=true`)" if s.use_cli else "仅离线拓扑 (`--no-cli`)"
@@ -117,22 +164,22 @@ def render_benchmark_report(
             heal_sum = sum(max(1, c.heal_rounds) for c in s.cases)
             verdict = "PASS" if s.all_passed else "FAIL"
             lines.append(
-                f"| `{s.vendor}` | `{models_txt}` | {mode_txt} | `{s.git_commit_sha[:8]}` | `{dirty_txt}` | "
+                f"| `{s.vendor}` | `{s.gateway}` | `{models_txt}` | {mode_txt} | `{s.git_commit_sha[:8]}` | `{dirty_txt}` | "
                 f"`{s.passed_cases}/{s.total_cases}` | `{heal_sum}` | `{s.avg_latency_ms} ms` | `{s.total_tokens}` | **{verdict}** |"
             )
 
     lines.extend(
         [
             "",
-            "## 二、厂商 × 案例全矩阵硬断言明细",
+            "## 二、原厂 × 案例全矩阵硬断言明细",
             "",
-            "| 厂商 | 样例 (`case_id`) | 精确模型版本 | 预期/实测退出码 | 状态 | 实机 DRC (`SCH/PCB`) | 网表 Diff | 自愈轮次 | Tokens / Latency | 断言结果 |",
-            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            "| 模型原厂 | 接入通道 | 样例 (`case_id`) | 精确模型版本 | 预期/实测退出码 | 状态 | 实机 DRC (`SCH/PCB`) | 网表 Diff | 自愈轮次 | Tokens / Latency | 断言结果 |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
     )
 
     failure_notes: list[str] = []
-    repro_entries: list[tuple[str, str, str]] = []
+    repro_entries: list[tuple[str, str, str, str]] = []
     for s in filtered:
         for c in s.cases:
             drc_txt = (
@@ -147,16 +194,16 @@ def render_benchmark_report(
             )
             verdict = "PASS" if c.passed else "FAIL"
             lines.append(
-                f"| `{s.vendor}` | `{c.case_id}` | `{c.model_version}` | `{c.expected_exit_code}/{c.actual_exit_code}` | "
+                f"| `{s.vendor}` | `{c.gateway}` | `{c.case_id}` | `{c.model_version}` | `{c.expected_exit_code}/{c.actual_exit_code}` | "
                 f"`{c.status}` | {drc_txt} | {net_txt} | `{c.heal_rounds}` | `{c.total_tokens} / {c.latency_ms} ms` | **{verdict}** |"
             )
-            repro_entries.append((s.vendor, c.case_id, c.repro_command))
+            repro_entries.append((s.vendor, c.gateway, c.case_id, c.repro_command))
             if not c.passed and c.error:
-                failure_notes.append(f"- **`{s.vendor}` / `{c.case_id}`**：`{c.error}`")
+                failure_notes.append(f"- **`{s.vendor}` (`{c.gateway}`) / `{c.case_id}`**：`{c.error}`")
 
     lines.extend(["", "## 三、可复现单条执行命令", ""])
-    for vendor_id, case_id, cmd in repro_entries:
-        lines.append(f"- **`{vendor_id}` · `{case_id}`**：")
+    for vendor_id, gw_id, case_id, cmd in repro_entries:
+        lines.append(f"- **`{vendor_id}` (`{gw_id}`) · `{case_id}`**：")
         lines.append(f"  ```bash\n  {cmd}\n  ```")
 
     lines.extend(["", "## 四、失败 / 降级透明度记录", ""])
