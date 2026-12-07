@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EasyECO Visual Diff Report — COMMITTED</title>
+<style>
+  :root {
+    --bg: #070d19; --card: #0f172a; --card2: #111c33; --border: #23324d;
+    --text: #e2e8f0; --muted: #94a3b8; --ok: #10b981; --danger: #f43f5e;
+    --warn: #f59e0b; --accent: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header {
+    background: linear-gradient(135deg, #0f172a, #172542);
+    border: 1px solid var(--border); border-radius: 16px; padding: 22px 26px; margin-bottom: 18px;
+  }
+  .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .badge { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12.5px; }
+  .badge-ok { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid #10b981; }
+  .badge-danger { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid #f43f5e; }
+  .badge-warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid #f59e0b; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.ok { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+  .pill.err { background: rgba(244,63,94,0.15); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
+  .pill.warn { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+  .muted-pill { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+  .instr { margin-top: 10px; padding: 10px 14px; background: rgba(2,6,23,0.45); border-radius: 10px; border: 1px solid #1e293b; font-size: 14px; }
+  .hash-bar { margin-top: 10px; font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
+  .panel h2 { margin: 0 0 12px 0; font-size: 16px; color: #f1f5f9; border-bottom: 1px solid #1e293b; padding-bottom: 8px; }
+  .eco-svg { width: 100%; height: auto; display: block; }
+  .alert-box { background: rgba(244,63,94,0.10); border: 1px solid #f43f5e; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; color: #fecdd3; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; font-weight: 600; background: rgba(15,23,42,0.7); }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: rgba(30,41,59,0.75); padding: 1px 5px; border-radius: 4px; }
+  .diff-del { color: #fda4af; background: rgba(244,63,94,0.14); padding: 1px 5px; border-radius: 4px; text-decoration: line-through; }
+  .diff-add { color: #6ee7b7; background: rgba(16,185,129,0.14); padding: 1px 5px; border-radius: 4px; font-weight: 600; }
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .sub-card { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .sub-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; }
+  .muted { color: var(--muted); text-align: center; padding: 14px; }
+  details { margin-top: 10px; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 14px; background: #0b1324; }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: 13.5px; }
+  pre { margin: 10px 0 0 0; overflow-x: auto; font-size: 11.5px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="top-row">
+      <h1>EasyECO 受控工程变更可视化报告 (Offline Visual Diff)</h1>
+      <div class="badges">
+        <span class="badge badge-ok">COMMITTED</span>
+        <span class="pill muted-pill">DEFAULT</span>
+        <span class="pill ok">BASELINE CACHE HIT</span>
+      </div>
+    </div>
+    <div class="instr"><b>变更指令：</b>将主控 MCU U1 (STM32G030F6P6, TSSOP-20) 的 I2C_SCL 与 I2C_SDA 信号从当前 I2C1 引脚 20 (PB3_PB4_PB5_PB6_I2C1_SCL) / 1 (PB7_PB8_I2C1_SDA) 重映射到备用硬件 I2C2 引脚 16 (PA11_PA9_I2C2_SCL) / 17 (PA12_PA10_I2C2_SDA)，保持旧引脚 20 与 1 悬空断开， 同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。 严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与 32.768kHz 晶振子电路 (Y1, C4, C5)。</div>
+    <div class="hash-bar">
+      UTC=2026-12-07T10:09:01.346771+00:00 | 源工程 SHA-256=1dd8f21c9214e5727b6d5149be423197f300037fadd3e49d2e41ab99a32bb0c5 (零篡改=True) | 输出工程 SHA-256=b0ff18415f19b808cd33e2decaad516d156bc0229b49790f51ebb72c23a61db1
+    </div>
+  </header>
+
+  
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">闭环自修复轮次</div>
+      <div class="kpi-val">1 / 3</div>
+      <div class="kpi-sub">JSON Repairs: 1</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-val">xiaomi/mimo-v2.6-flash</div>
+      <div class="kpi-sub">Tokens: 6671 | Latency: 16083 ms</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">锁定器件位移漂移</div>
+      <div class="kpi-val">&Delta;max = 0 mil</div>
+      <div class="kpi-sub">锁定检查数: 7 个位号</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">官方 CLI 网表一致</div>
+      <div class="kpi-val">8 / 8</div>
+      <div class="kpi-sub">mismatch = 0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">SCH_Drc 增量对比</div>
+      <div class="kpi-val">-2 / +2</div>
+      <div class="kpi-sub">保留=23 | err=0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">执行计划操作数</div>
+      <div class="kpi-val">4 ops</div>
+      <div class="kpi-sub">Risk: MEDIUM</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>一、PCB / 电路拓扑变更空间可视化高亮图 (Inline SVG)</h2>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" class="eco-svg" role="img" aria-label="EasyECO PCB/Circuit Visual Diff">
+<defs>
+  <pattern id="grid24" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#18253a" stroke-width="1"/>
+  </pattern>
+</defs>
+<rect width="920" height="460" rx="14" fill="#09101d" stroke="#22324c" stroke-width="1.5"/>
+<rect x="18" y="40" width="884" height="374" rx="10" fill="url(#grid24)" stroke="#1e2d45"/>
+<text x="24" y="26" fill="#e2e8f0" font-size="13" font-weight="600">PCB / 拓扑空间变更映射视图 (高亮变更器件、新旧焊盘映射与锁定保护区域)</text>
+<rect x="40.2" y="372.0" width="421.1" height="52.0" rx="10" fill="rgba(245, 158, 11, 0.06)" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="48.2" y="366.0" fill="#f59e0b" font-size="10.5" font-weight="600">&#128274; PROTECTED [C1,C2,J1,U2]</text>
+<rect x="733.3" y="149.7" width="146.5" height="130.5" rx="10" fill="rgba(245, 158, 11, 0.06)" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="741.3" y="143.7" fill="#f59e0b" font-size="10.5" font-weight="600">&#128274; PROTECTED [C4,C5,Y1]</text>
+<line x1="237.9" y1="84.2" x2="600.6" y2="141.0" stroke="#10b981" stroke-width="2.2" stroke-opacity="0.85"><title>Net I2C_SCL (After ECO)</title></line>
+<line x1="600.6" y1="141.0" x2="74.2" y2="120.8" stroke="#10b981" stroke-width="2.2" stroke-opacity="0.85"><title>Net I2C_SCL (After ECO)</title></line>
+<line x1="600.6" y1="73.0" x2="237.9" y2="84.2" stroke="#f43f5e" stroke-width="1.6" stroke-dasharray="4,4" stroke-opacity="0.85"><title>Disconnected U1.20 from I2C_SCL</title></line>
+<line x1="237.9" y1="162.6" x2="600.6" y2="124.0" stroke="#10b981" stroke-width="2.2" stroke-opacity="0.85"><title>Net I2C_SDA (After ECO)</title></line>
+<line x1="600.6" y1="124.0" x2="74.2" y2="152.2" stroke="#10b981" stroke-width="2.2" stroke-opacity="0.85"><title>Net I2C_SDA (After ECO)</title></line>
+<line x1="437.1" y1="73.0" x2="237.9" y2="162.6" stroke="#f43f5e" stroke-width="1.6" stroke-dasharray="4,4" stroke-opacity="0.85"><title>Disconnected U1.1 from I2C_SDA</title></line>
+<g class="pcb-comp" data-refdes="C1"><title>C1 | Val=10uF | MPN=CL10A106KP8NNNC | LCSC=C19702 | FP=C0603 | PCB=(380.0, 900.0, 0deg, TOP)</title><rect x="173.9" y="387.0" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="191.9" y="401.5" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">C1</text>
+<text x="191.9" y="420.0" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="C2"><title>C2 | Val=10uF | MPN=CL10A106KP8NNNC | LCSC=C19702 | FP=C0603 | PCB=(740.0, 900.0, 0deg, TOP)</title><rect x="409.3" y="387.0" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="427.3" y="401.5" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">C2</text>
+<text x="427.3" y="420.0" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="C3"><title>C3 | Val=100nF | MPN=CC0402KRX7R7BB104 | LCSC=C1525 | FP=C0402 | PCB=(560.0, 680.0, 0deg, TOP)</title><rect x="291.6" y="243.2" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="309.6" y="257.7" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">C3</text>
+</g>
+<g class="pcb-comp" data-refdes="C4"><title>C4 | Val=12pF | MPN=CC0402JRNPO9BN120 | LCSC=C1547 | FP=C0402 | PCB=(1260.0, 680.0, 0deg, TOP)</title><rect x="749.3" y="243.2" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="767.3" y="257.7" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">C4</text>
+<text x="767.3" y="276.2" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="C5"><title>C5 | Val=12pF | MPN=CC0402JRNPO9BN120 | LCSC=C1547 | FP=C0402 | PCB=(1380.0, 680.0, 0deg, TOP)</title><rect x="827.8" y="243.2" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="845.8" y="257.7" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">C5</text>
+<text x="845.8" y="276.2" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="J1"><title>J1 | Val=5V_IN | MPN=B2B-XH-A | LCSC=C157986 | FP=HDR_2P | PCB=(200.0, 900.0, 0deg, TOP)</title><rect x="56.2" y="387.0" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="74.2" y="401.5" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">J1</text>
+<text x="74.2" y="420.0" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="R1"><title>R1 | Val=4.7k | MPN=RC0603FR-074K7L | LCSC=C23162 | FP=R0603 | PCB=(480.0, 540.0, 0deg, TOP)</title><rect x="239.3" y="151.6" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="257.3" y="166.1" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">R1</text>
+</g>
+<g class="pcb-comp" data-refdes="R2"><title>R2 | Val=4.7k | MPN=RC0603FR-074K7L | LCSC=C23162 | FP=R0603 | PCB=(480.0, 420.0, 0deg, TOP)</title><rect x="239.3" y="73.2" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="257.3" y="87.7" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">R2</text>
+</g>
+<g class="pcb-comp" data-refdes="R3"><title>R3 | Val=10k | MPN=RC0402FR-0710KL | LCSC=C25744 | FP=R0402 | PCB=(1180.0, 380.0, 0deg, TOP)</title><rect x="697.0" y="47.0" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="715.0" y="61.5" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">R3</text>
+</g>
+<g class="pcb-comp" data-refdes="U1"><title>U1 | Val=STM32G030F6P6 | MPN=STM32G030F6P6 | LCSC=C529327 | FP=TSSOP-20 | PCB=(880.0, 520.0, 0deg, TOP)</title><rect x="495.8" y="135.5" width="46" height="28" rx="5" fill="#0a2720" stroke="#10b981" stroke-width="1.8"/><text x="518.8" y="153.0" text-anchor="middle" fill="#a7f3d0" font-size="10.5" font-weight="700">U1</text>
+<text x="518.8" y="174.5" text-anchor="middle" fill="#10b981" font-size="8.5" font-weight="600">MOD</text>
+</g>
+<g><title>U1.1 (disconnected)</title><circle cx="437.1" cy="73.0" r="4.5" fill="#f43f5e" stroke="#09101d" stroke-width="1.2"/><text x="443.1" y="76.0" fill="#f43f5e" font-size="8.5" font-weight="600">.1</text></g>
+<g><title>U1.16 (connected)</title><circle cx="600.6" cy="141.0" r="4.5" fill="#34d399" stroke="#09101d" stroke-width="1.2"/><text x="606.6" y="144.0" fill="#34d399" font-size="8.5" font-weight="600">.16</text></g>
+<g><title>U1.17 (connected)</title><circle cx="600.6" cy="124.0" r="4.5" fill="#34d399" stroke="#09101d" stroke-width="1.2"/><text x="606.6" y="127.0" fill="#34d399" font-size="8.5" font-weight="600">.17</text></g>
+<g><title>U1.20 (disconnected)</title><circle cx="600.6" cy="73.0" r="4.5" fill="#f43f5e" stroke="#09101d" stroke-width="1.2"/><text x="606.6" y="76.0" fill="#f43f5e" font-size="8.5" font-weight="600">.20</text></g>
+<g class="pcb-comp" data-refdes="U2"><title>U2 | Val=3.3V/500mA | MPN=ME6211C33M5G-N | LCSC=C82942 | FP=SOT-23-5 | PCB=(560.0, 900.0, 0deg, TOP)</title><rect x="291.6" y="387.0" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="309.6" y="401.5" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">U2</text>
+<text x="309.6" y="420.0" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g class="pcb-comp" data-refdes="U3"><title>U3 | Val=SHT40 | MPN=SHT40-AD1B-R2 | LCSC=C2909887 | FP=DFN-4-1EP | PCB=(240.0, 500.0, 0deg, TOP)</title><rect x="82.4" y="125.5" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="100.4" y="140.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">U3</text>
+</g>
+<g class="pcb-comp" data-refdes="Y1"><title>Y1 | Val=32.768kHz | MPN=FC-135 32.7680KA-A3 | LCSC=C32346 | FP=XTAL_3215 | PCB=(1320.0, 560.0, 0deg, TOP)</title><rect x="788.5" y="164.7" width="36" height="22" rx="5" fill="#261d0d" stroke="#f59e0b" stroke-width="1.8"/><text x="806.5" y="179.2" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="700">Y1</text>
+<text x="806.5" y="197.7" text-anchor="middle" fill="#f59e0b" font-size="8.5" font-weight="600">LOCK</text>
+</g>
+<g font-size="11" fill="#cbd5e1"><circle cx="34" cy="436" r="5" fill="#10b981"/><text x="45" y="440">变更器件/新连网焊盘</text><circle cx="190" cy="436" r="5" fill="#f43f5e"/><text x="201" y="440">已断开旧引脚/去线</text><circle cx="336" cy="436" r="5" fill="#f59e0b"/><text x="347" y="440">锁定/受保护子电路 (Δx=0, Δy=0)</text><circle cx="566" cy="436" r="5" fill="#38bdf8"/><text x="577" y="440">新增器件</text><circle cx="660" cy="436" r="5" fill="#475569"/><text x="671" y="440">未变更器件</text></g>
+</svg>
+  </section>
+
+  <section class="panel">
+    <h2>二、原理图 / 网络 / PCB / BOM 三端高亮 Diff 对比</h2>
+    <h3>2.1 器件属性与封装变更 (SCH / Attributes Diff)</h3>
+    <table>
+      <thead><tr><th>位号</th><th>封装对照</th><th>属性与引脚变更明细</th></tr></thead>
+      <tbody><tr><td><code>U1</code></td><td><code>TSSOP-20</code> &rarr; <code>TSSOP-20</code></td><td><div><b>Pin .1:</b> <span class="diff-del">I2C_SDA</span> &rarr; <span class="diff-add">NC</span></div><div><b>Pin .16:</b> <span class="diff-del">NC</span> &rarr; <span class="diff-add">I2C_SCL</span></div><div><b>Pin .17:</b> <span class="diff-del">NC</span> &rarr; <span class="diff-add">I2C_SDA</span></div><div><b>Pin .20:</b> <span class="diff-del">I2C_SCL</span> &rarr; <span class="diff-add">NC</span></div></td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.2 引脚网络重映射变更 (Net Topology Diff)</h3>
+    <table>
+      <thead><tr><th>网络名</th><th>断开旧引脚</th><th>新连入引脚</th><th>完整拓扑对照</th></tr></thead>
+      <tbody><tr><td><code>I2C_SCL</code></td><td><span class="diff-del">U1.20</span></td><td><span class="diff-add">U1.16</span></td><td><code>R2.1, U1.20, U3.2</code> &rarr; <code>R2.1, U1.16, U3.2</code></td></tr><tr><td><code>I2C_SDA</code></td><td><span class="diff-del">U1.1</span></td><td><span class="diff-add">U1.17</span></td><td><code>R1.1, U1.1, U3.1</code> &rarr; <code>R1.1, U1.17, U3.1</code></td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.3 PCB 坐标锁定与铜皮清理明细 (PCB Diff)</h3>
+    <table>
+      <thead><tr><th>检查对象</th><th>坐标 / 铜皮变化</th><th>判定</th></tr></thead>
+      <tbody><tr><td><code>C1</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>C2</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>C4</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>C5</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>J1</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>U2</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>Y1</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>PCB_COPPER</code></td><td>removed_old_pad_stubs=8, removed_old_vias=1, reroute_cleared_copper=10</td><td><span class="pill ok">CLEAN</span></td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.4 官方 BOM 导出抽样 (BOM Diff / Output)</h3>
+    <table>
+      <thead><tr><th>Designator</th><th>Qty</th><th>Value</th><th>Footprint</th><th>Manufacturer Part</th><th>LCSC Part</th></tr></thead>
+      <tbody><tr><td><code>C1,C2</code></td><td>2</td><td>10uF</td><td><code>C0603</code></td><td>CL10A106KP8NNNC</td><td><code>C19702</code></td></tr><tr><td><code>C3</code></td><td>1</td><td>100nF</td><td><code>C0402</code></td><td>CC0402KRX7R7BB104</td><td><code>C1525</code></td></tr><tr><td><code>C4,C5</code></td><td>2</td><td>12pF</td><td><code>C0402</code></td><td>CC0402JRNPO9BN120</td><td><code>C1547</code></td></tr><tr><td><code>J1</code></td><td>1</td><td>5V_IN</td><td><code>HDR_2P</code></td><td>B2B-XH-A</td><td><code>C157986</code></td></tr><tr><td><code>R1,R2</code></td><td>2</td><td>4.7k</td><td><code>R0603</code></td><td>RC0603FR-074K7L</td><td><code>C23162</code></td></tr><tr><td><code>R3</code></td><td>1</td><td>10k</td><td><code>R0402</code></td><td>RC0402FR-0710KL</td><td><code>C25744</code></td></tr><tr><td><code>U1</code></td><td>1</td><td>STM32G030F6P6</td><td><code>TSSOP-20</code></td><td>STM32G030F6P6</td><td><code>C529327</code></td></tr><tr><td><code>U2</code></td><td>1</td><td>3.3V/500mA</td><td><code>SOT-23-5</code></td><td>ME6211C33M5G-N</td><td><code>C82942</code></td></tr><tr><td><code>U3</code></td><td>1</td><td>SHT40</td><td><code>DFN-4-1EP</code></td><td>SHT40-AD1B-R2</td><td><code>C2909887</code></td></tr><tr><td><code>Y1</code></td><td>1</td><td>32.768kHz</td><td><code>XTAL_3215</code></td><td>FC-135 32.7680KA-A3</td><td><code>C32346</code></td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>三、受保护子电路哈希不变性与自修复状态机轨迹</h2>
+    <div class="sub-grid"><div class="sub-card"><div class="sub-head"><b>[C1, C2, J1, U2]</b> <span class="pill ok">UNCHANGED</span></div><div class="mono">before: 22745854744c8c6a77c7afb9...<br>after:  22745854744c8c6a77c7afb9...</div></div><div class="sub-card"><div class="sub-head"><b>[C4, C5, Y1]</b> <span class="pill ok">UNCHANGED</span></div><div class="mono">before: eb14a2072bee2bc8454e8a82...<br>after:  eb14a2072bee2bc8454e8a82...</div></div></div>
+    <h3 style="margin-top:16px">3.1 闭环自修复轮次记录 (Self-Heal Rounds)</h3>
+    <table>
+      <thead><tr><th>轮次</th><th>快照状态</th><th>方案摘要</th><th>CLI 核验</th><th>诊断错误信息</th></tr></thead>
+      <tbody><tr><td>#1</td><td>Initial</td><td>Remap U1 I2C_SCL/I2C_SDA from I2C1 pins 20/1 to spare I2C2 pins 16/17, leaving old pins floating while R1/R2 pull-ups and U3 remain on the same nets, with locked power and crystal subcircuits untouched.</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
+    </table>
+    <details>
+      <summary>展开官方 CLI 网表交叉核验 (SCH_NETLIST &harr; PCB_NETLIST)</summary>
+      <table style="margin-top:10px">
+        <thead><tr><th>网络</th><th>SCH_NETLIST 节点</th><th>PCB_NETLIST 节点</th><th>核验状态</th></tr></thead>
+        <tbody><tr><td><code>3V3</code></td><td><code>C2.1, C3.1, R1.2, R2.2, R3.1, U1.4, U2.5, U3.3</code></td><td><code>C2.1, C3.1, R1.2, R2.2, R3.1, U1.4, U2.5, U3.3</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>GND</code></td><td><code>C1.2, C2.2, C3.2, C4.2, C5.2, J1.2, U1.19, U1.5, U2.2, U3.4, U3.5</code></td><td><code>C1.2, C2.2, C3.2, C4.2, C5.2, J1.2, U1.19, U1.5, U2.2, U3.4, U3.5</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>I2C_SCL</code></td><td><code>R2.1, U1.16, U3.2</code></td><td><code>R2.1, U1.16, U3.2</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>I2C_SDA</code></td><td><code>R1.1, U1.17, U3.1</code></td><td><code>R1.1, U1.17, U3.1</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>NRST</code></td><td><code>R3.2, U1.6</code></td><td><code>R3.2, U1.6</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>OSC32_IN</code></td><td><code>C4.1, U1.2, Y1.1</code></td><td><code>C4.1, U1.2, Y1.1</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>OSC32_OUT</code></td><td><code>C5.1, U1.3, Y1.2</code></td><td><code>C5.1, U1.3, Y1.2</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>VIN</code></td><td><code>C1.1, J1.1, U2.1, U2.3</code></td><td><code>C1.1, J1.1, U2.1, U2.3</code></td><td><span class="pill ok">一致</span></td></tr></tbody>
+      </table>
+    </details>
+    <details>
+      <summary>展开状态机执行 Trace JSON 明细 (8 steps)</summary>
+      <pre>[
+  {
+    &quot;state&quot;: &quot;INIT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:07:55.512373+00:00&quot;,
+    &quot;detail&quot;: &quot;Loading project from src_project&quot;
+  },
+  {
+    &quot;state&quot;: &quot;ANALYZE&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:07:55.562535+00:00&quot;,
+    &quot;detail&quot;: &quot;Building deterministic hardware topology graph&quot;
+  },
+  {
+    &quot;state&quot;: &quot;BASELINE_CACHE_HIT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:07:57.621800+00:00&quot;,
+    &quot;detail&quot;: &quot;Reused baseline verification cache for sha256=1dd8f21c9214&quot;
+  },
+  {
+    &quot;state&quot;: &quot;PLAN&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi model=mimo-v2.6-flash ops=4&quot;
+  },
+  {
+    &quot;state&quot;: &quot;SAFETY_GATE&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 PRE_PATCH checks&quot;
+  },
+  {
+    &quot;state&quot;: &quot;PATCH&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 applying EcoPlan on snapshot&quot;
+  },
+  {
+    &quot;state&quot;: &quot;VERIFY&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:08:36.000369+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 running JLCEDA Pro CLI checks&quot;
+  },
+  {
+    &quot;state&quot;: &quot;COMMIT_AND_REPORT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-07T10:09:01.346771+00:00&quot;,
+    &quot;detail&quot;: &quot;Committed output to out_project&quot;
+  }
+]</pre>
+    </details>
+  </section>
+</div>
+</body>
+</html>

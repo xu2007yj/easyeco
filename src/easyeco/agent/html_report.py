@@ -184,11 +184,19 @@ def _render_inline_pcb_svg(
                 )
 
     # Draw component footprints + badges + highlighted changed pads.
+    placed_svg_pts: list[tuple[float, float]] = []
     for ref, comp in sorted(graph.components.items()):
         xy = comp_positions.get(ref)
         if xy is None:
             continue
         cx, cy = tx(xy[0]), ty(xy[1])
+        # De-conflict near-identical SVG coordinates so overlapping components remain legible.
+        for px, py in placed_svg_pts:
+            if abs(cx - px) < 18.0 and abs(cy - py) < 14.0:
+                cy += 24.0
+        cx = max(46.0, min(w - 46.0, cx))
+        cy = max(58.0, min(h - 46.0, cy))
+        placed_svg_pts.append((cx, cy))
         is_added = ref in added_set
         is_mod = ref in modified_set
         is_lock = ref in locked_set or ref in protected_set
@@ -218,7 +226,7 @@ def _render_inline_pcb_svg(
             f"PCB=({xy[0]:.1f}, {xy[1]:.1f}, {comp.pcb_angle:.0f}deg, {layer_str})"
         )
         svg_parts.append(
-            f'<g><title>{_esc(tip)}</title>'
+            f'<g class="pcb-comp" data-refdes="{_esc(ref)}"><title>{_esc(tip)}</title>'
             f'<rect x="{cx - bw / 2:.1f}" y="{cy - bh / 2:.1f}" width="{bw}" height="{bh}" '
             f'rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.8"/>'
             f'<text x="{cx:.1f}" y="{cy + 3.5:.1f}" text-anchor="middle" fill="{text_col}" '
@@ -600,9 +608,9 @@ def render_diff_summary_html(
       <div class="kpi-sub">JSON Repairs: {int(llm_info.get("attempts", 0))}</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-label">模型原厂与接入成本</div>
       <div class="kpi-val">{_esc(llm_info.get("vendor") or "-")}/{_esc(llm_info.get("model") or "-")}</div>
-      <div class="kpi-sub">Tokens: {int(llm_info.get("total_tokens", 0))} | Latency: {int(llm_info.get("latency_ms", 0))} ms</div>
+      <div class="kpi-sub">Gateway: {_esc(llm_info.get("gateway") or "direct")} | Tokens: {int(llm_info.get("total_tokens", 0))} | Latency: {int(llm_info.get("latency_ms", 0))} ms</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">锁定器件位移漂移</div>

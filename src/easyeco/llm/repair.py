@@ -20,7 +20,7 @@ __all__ = [
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
-_THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_THINK_TAG_RE = re.compile(r"<(?:think|thought)>.*?</(?:think|thought)>", re.DOTALL | re.IGNORECASE)
 _CODE_FENCE_RE = re.compile(r"```(?:json|JSON)?\s*\n?(.*?)```", re.DOTALL)
 _FORBIDDEN_PLAN_OPS = frozenset(
     {
@@ -150,7 +150,7 @@ class JsonRepairMiddleware:
         messages: Sequence[LlmMessage],
         *,
         temperature: float = 0.0,
-        max_tokens: int = 2048,
+        max_tokens: int | None = None,
     ) -> PlanRepairResult:
         """Query `adapter`, validate as `EcoPlan`, and send exact schema errors for repair."""
         convo: list[LlmMessage] = list(messages)
@@ -173,7 +173,8 @@ class JsonRepairMiddleware:
                 if isinstance(data, dict):
                     last_raw_plan = data
                     ops_raw = data.get("operations")
-                    if isinstance(ops_raw, list):
+                    is_refusal = bool(data.get("safety_refusal"))
+                    if isinstance(ops_raw, list) and not is_refusal:
                         if len(ops_raw) == 0 or any(
                             isinstance(item, dict)
                             and str(item.get("op") or "").upper() in _FORBIDDEN_PLAN_OPS

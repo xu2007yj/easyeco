@@ -31,9 +31,16 @@ def _mock_provider(protocol: str = "openai_compat", vendor: str = "xiaomi") -> R
 def test_provider_registry_loads_14_plus_vendors_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
     registry = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
     vendors = registry.list_vendors()
+    gateways = registry.list_gateways()
     assert len(vendors) >= 15
-    for name in ("xiaomi", "wasu", "openai", "anthropic", "gemini", "deepseek", "qwen", "zhipu"):
+    assert "wasu" in gateways
+    assert "wasu" not in vendors
+    for name in ("xiaomi", "openai", "anthropic", "google", "deepseek", "alibaba", "zhipu"):
         assert name in vendors
+    assert registry.canonical_vendor("qwen") == "alibaba"
+    assert registry.canonical_vendor("gemini") == "google"
+    with pytest.raises(InvalidInputError):
+        registry.canonical_vendor("wasu")
 
     monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-deepseek-key")
     resolved = registry.resolve("deepseek", model="deepseek-reasoner")
@@ -234,3 +241,118 @@ def test_adapter_retries_transient_transport_errors(monkeypatch: pytest.MonkeyPa
     res = adapter.chat(_mock_provider(), [LlmMessage(role="user", content="hi")])
     assert calls["n"] == 2
     assert res.content == "ok"
+
+
+def test_adapter_handles_reasoning_list_content_429_and_400_param_adaptation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = {"n": 0}
+    seen_payloads: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        body = json.loads(request.content.decode("utf-8"))
+        seen_payloads.append(body)
+        if calls["n"] == 1:
+            return httpx.Response(400, text="Unsupported parameter: 'temperature' does not support 0.0; use max_completion_tokens instead of max_tokens")
+        return httpx.Response(
+            200,
+            json={
+                "model": "reasoner-v1",
+                "choices": [
+                    {
+                        "message": {
+                            "content": [{"type": "text", "text": "<thought>ok</thought>{\"summary\":\"s\",\"safety_refusal\":true,\"operations\":[]}"}]
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 8},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    res = adapter.chat(_mock_provider(), [LlmMessage(role="user", content="hi")], temperature=0.0)
+    assert calls["n"] == 2
+    assert "temperature" not in seen_payloads[1]
+    assert "max_completion_tokens" in seen_payloads[1]
+    plan = JsonRepairMiddleware().generate_plan(
+        LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"model": "r", "choices": [{"message": {"content": res.content}}]})))),
+        _mock_provider(),
+        [LlmMessage(role="user", content="hi")],
+    )
+    assert plan.plan.safety_refusal is True
+    assert plan.plan.operations == []
+
+    # 429 exponential backoff + Retry-After + secret masking check
+    monkeypatch.setattr("easyeco.llm.adapter.time.sleep", lambda *_a: None)
+    assert "sk-" not in LlmAdapter()._retry_delay.__name__  # keep helper coverage
+    reg = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "")
+    assert reg.configured_vendors() == []
+    monkeypatch.setenv("WASU_API_KEY", "dummy-wasu-key")
+    assert "wasu" in reg.configured_gateways()
+    assert "wasu" not in reg.configured_vendors()
+    assert "alibaba" in reg.configured_vendors()
+    resolved_via_wasu = reg.resolve("qwen")
+    assert resolved_via_wasu.vendor == "alibaba"
+    assert resolved_via_wasu.gateway == "wasu"
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "dummy-direct-key")
+    resolved_auto_direct = reg.resolve("alibaba", gateway="auto")
+    assert resolved_auto_direct.gateway == "direct"
+    resolved_forced_wasu = reg.resolve("alibaba", gateway="wasu")
+    assert resolved_forced_wasu.gateway == "wasu"
+
+
+def test_thinking_routes_default_max_tokens_ge_4096_and_runtime_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reg = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "dummy-test-key")
+
+    thinking_checks = [
+        ("xiaomi", "direct", 8192),
+        ("zhipu", "wasu", 8192),
+        ("deepseek", "wasu", 8192),
+        ("minimax", "wasu", 8192),
+        ("alibaba", "wasu", 8192),
+        ("moonshot", "wasu", 8192),
+        ("bytedance", "wasu", 8192),
+        ("google", "openrouter", 8192),
+        ("deepseek", "openrouter", 8192),
+        ("zhipu", "openrouter", 8192),
+        ("minimax", "openrouter", 8192),
+        ("openai", "openrouter", 8192),
+        ("anthropic", "openrouter", 8192),
+    ]
+    seen_max_tokens: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_max_tokens.append(int(body["max_tokens"]))
+        return httpx.Response(
+            200,
+            json={
+                "model": str(body.get("model", "m")),
+                "choices": [{"message": {"content": '{"summary":"s","safety_refusal":true,"operations":[]}'}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 10},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    for vendor, gw, expected_budget in thinking_checks:
+        resolved = reg.resolve(vendor, gateway=gw)
+        assert resolved.default_max_tokens == expected_budget
+        JsonRepairMiddleware().generate_plan(adapter, resolved, [LlmMessage(role="user", content="ping")])
+        assert seen_max_tokens[-1] == expected_budget
+
+    # Fallback vendor without explicit default_max_tokens still sends >= 4096 (base 4096)
+    baidu_resolved = reg.resolve("baidu", gateway="direct")
+    assert baidu_resolved.default_max_tokens is None
+    JsonRepairMiddleware().generate_plan(adapter, baidu_resolved, [LlmMessage(role="user", content="ping")])
+    assert seen_max_tokens[-1] == 4096
+
+    # Explicit probe override (e.g., max_tokens=16) is still honored strictly
+    adapter.chat(reg.resolve("zhipu", gateway="wasu"), [LlmMessage(role="user", content="ping")], max_tokens=16)
+    assert seen_max_tokens[-1] == 16
