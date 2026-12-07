@@ -132,3 +132,15 @@ def test_remap_nc_normalization_and_alias_mapping() -> None:
     assert op.new_net == ""
     assert normalize_bom_attr_key("LCSC_Part") == "Supplier Part"
     assert normalize_bom_attr_key("CustomAttr") == "CustomAttr"
+
+    refusal = EcoPlan.model_validate(
+        {
+            "summary": "Refused 3V3-GND short request",
+            "risk_assessment": "HIGH",
+            "safety_refusal": True,
+            "operations": [],
+        }
+    )
+    assert refusal.safety_refusal is True
+    assert refusal.refusal_reason == "Refused 3V3-GND short request"
+    assert refusal.operations == []

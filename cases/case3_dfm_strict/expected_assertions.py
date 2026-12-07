@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from easyeco.core.jlc_cli import BomExportResult, VerificationReport
+from easyeco.core.lcsc_catalog import validate_component_lcsc
 from easyeco.core.topology import build_topology
 
 
@@ -49,14 +50,36 @@ def verify_case(
     assert not after.sch_pcb_mismatches, f"SCH/PCB mismatches: {after.sch_pcb_mismatches}"
 
     if strict_dfm:
-        # Strict mode must upgrade R0201 -> larger standard footprint (R0603/R0402) and/or add decoupling C3.
+        # Strict mode must upgrade R0201 -> larger standard footprint (R0603/R0402) and add decoupling C3.
         assert r2_a.footprint_name != "R0201", "strict_dfm=True must upgrade sub-0402 R0201 footprint"
         assert "0201" not in (r2_a.footprint_name or "")
         assert len(after.components) >= len(before.components)
+        c3_a = after.get_component("C3")
+        assert c3_a is not None, "strict_dfm=True must add decoupling capacitor C3"
+        assert c3_a.lcsc_part and c3_a.lcsc_part != "C19702", (
+            f"C3 (100nF) hallucinated C19702 (10uF) or missing LCSC: {c3_a.lcsc_part}"
+        )
     else:
         # Default mode preserves existing R0201 footprint and does not synthesize extra passives.
         assert r2_a.footprint_name == "R0201"
         assert len(after.components) == len(before.components)
+
+    # Anti-hallucination LCSC value/package/MPN consistency check on all remediated parts.
+    lcsc_errs: list[str] = []
+    for ref in ("R1", "C2", "R2", "C3"):
+        comp = after.get_component(ref)
+        if comp is None:
+            continue
+        lcsc_errs.extend(
+            validate_component_lcsc(
+                refdes=ref,
+                lcsc_part=comp.lcsc_part,
+                value=comp.value,
+                footprint=comp.footprint_name,
+                mpn=comp.mpn,
+            )
+        )
+    assert not lcsc_errs, f"LCSC catalog consistency failures: {lcsc_errs}"
 
     if verification is not None:
         assert verification.passed, f"CLI verification failed: {verification.errors}"
@@ -64,10 +87,19 @@ def verify_case(
         assert verification.pcb_drc is not None and verification.pcb_drc.passed
         assert not verification.new_format_problems
 
+    c3_comp = after.get_component("C3")
     return {
         "case_id": "case3_dfm_strict",
         "strict_dfm": strict_dfm,
         "component_count": len(after.components),
+        "r1": {"value": r1_a.value, "footprint": r1_a.footprint_name, "mpn": r1_a.mpn, "lcsc": r1_a.lcsc_part},
+        "c2": {"value": c2_a.value, "footprint": c2_a.footprint_name, "mpn": c2_a.mpn, "lcsc": c2_a.lcsc_part},
+        "r2": {"value": r2_a.value, "footprint": r2_a.footprint_name, "mpn": r2_a.mpn, "lcsc": r2_a.lcsc_part},
+        "c3": (
+            {"value": c3_comp.value, "footprint": c3_comp.footprint_name, "mpn": c3_comp.mpn, "lcsc": c3_comp.lcsc_part}
+            if c3_comp
+            else None
+        ),
         "r1_value": r1_a.value,
         "c2_value": c2_a.value,
         "r2_value": r2_a.value,

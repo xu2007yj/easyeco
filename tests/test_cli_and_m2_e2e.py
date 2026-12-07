@@ -134,8 +134,8 @@ def test_cli_inspect_and_disconnected_probe(monkeypatch: pytest.MonkeyPatch, tmp
             model="mock-flash-v1",
             content=json.dumps(
                 {
-                    "summary": "Update C1 value",
-                    "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
+                    "summary": "Update C1 attr",
+                    "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "10uF", "Manufacturer": "Samsung", "Add into BOM": "yes"}}],
                 }
             ),
             prompt_tokens=80,
@@ -318,7 +318,7 @@ def test_workflow_safety_rollback_and_verify_failure_rollback(
         wf_bad.run(src, "Short 3V3 to GND", output_dir=out_bad, report_dir=rep_bad, use_cli=False)
     assert not out_bad.exists()
     assert compute_dir_sha256(src) == orig_sha
-    assert "ROLLED_BACK (EXIT_SAFETY_BLOCKED)" in (rep_bad / "ECO_REPORT.md").read_text(encoding="utf-8")
+    assert "BLOCKED (EXIT_SAFETY_BLOCKED)" in (rep_bad / "ECO_REPORT.md").read_text(encoding="utf-8")
 
     # Also test Case 4B: unknown refdes returns EXIT_INVALID_INPUT cleanly without writing output.
     u999_plan = {
@@ -336,7 +336,7 @@ def test_workflow_safety_rollback_and_verify_failure_rollback(
     good_plan = {
         "plan_id": "good-but-drc-fails",
         "summary": "Update C1 attr",
-        "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "22uF"}}],
+        "operations": [{"op": "UPDATE_COMPONENT_ATTR", "refdes": "C1", "attributes": {"Value": "10uF", "Manufacturer": "Samsung"}}],
     }
 
     class _FakeFailingCli(JlcCli):
