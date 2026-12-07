@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
+from easyeco.agent.html_report import render_diff_summary_html
 from easyeco.core.dsl import EcoPlan
 from easyeco.core.executor import EcoExecutionResult
 from easyeco.core.jlc_cli import BomExportResult, DrcSummary, VerificationReport
@@ -305,6 +306,10 @@ class ReportWriter:
         protected_subcircuit_refs: Sequence[str] = (),
         error_message: str | None = None,
         baseline_verification: VerificationReport | None = None,
+        before_topology: CircuitTopologyGraph | None = None,
+        heal_history: Sequence[dict[str, Any]] = (),
+        baseline_cache_hit: bool = False,
+        strict_dfm: bool = False,
     ) -> dict[str, Path]:
         report_dir.mkdir(parents=True, exist_ok=True)
         generated_at = datetime.now(timezone.utc).isoformat()
@@ -312,6 +317,10 @@ class ReportWriter:
         diff_data: dict[str, Any] = {
             "generated_at": generated_at,
             "status": status,
+            "strict_dfm": strict_dfm,
+            "baseline_cache_hit": baseline_cache_hit,
+            "heal_rounds": len(heal_history) or 1,
+            "heal_history": list(heal_history),
             "source_sha256": source_sha256,
             "output_sha256": output_sha256,
             "source_intact": source_intact,
@@ -386,6 +395,10 @@ class ReportWriter:
                 "calls": [r.model_dump(exclude={"content"}) for r in llm_responses],
             },
             "states": list(state_trace),
+            "strict_dfm": strict_dfm,
+            "baseline_cache_hit": baseline_cache_hit,
+            "heal_rounds": len(heal_history) or 1,
+            "heal_history": list(heal_history),
             "plan": plan.model_dump(mode="json") if plan else None,
             "pre_safety": pre_safety.model_dump(mode="json") if pre_safety else None,
             "post_safety": post_safety.model_dump(mode="json") if post_safety else None,
@@ -410,10 +423,40 @@ class ReportWriter:
             llm_info=trace_data["llm"],
             error_message=error_message,
             baseline_verification=baseline_verification,
+            heal_history=heal_history,
+            baseline_cache_hit=baseline_cache_hit,
+            strict_dfm=strict_dfm,
+        )
+
+        html_content = render_diff_summary_html(
+            status=status,
+            generated_at=generated_at,
+            instruction=instruction,
+            source_sha256=source_sha256,
+            output_sha256=output_sha256,
+            source_intact=source_intact,
+            plan=plan,
+            execution=execution,
+            diff_data=diff_data,
+            pre_safety=pre_safety,
+            post_safety=post_safety,
+            baseline_verification=baseline_verification,
+            verification=verification,
+            boms=boms,
+            llm_info=trace_data["llm"],
+            error_message=error_message,
+            state_trace=state_trace,
+            heal_history=heal_history,
+            position_locked_refs=position_locked_refs,
+            protected_subcircuit_refs=protected_subcircuit_refs,
+            before_topology=before_topology,
+            baseline_cache_hit=baseline_cache_hit,
+            strict_dfm=strict_dfm,
         )
 
         eco_report_path = report_dir / "ECO_REPORT.md"
         eco_diff_path = report_dir / "eco_diff.json"
+        diff_summary_path = report_dir / "diff_summary.html"
         trace_path = report_dir / "trace.json"
 
         eco_report_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8", newline="\n")
@@ -422,6 +465,7 @@ class ReportWriter:
             encoding="utf-8",
             newline="\n",
         )
+        diff_summary_path.write_text(html_content, encoding="utf-8", newline="\n")
         trace_path.write_text(
             json.dumps(trace_data, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -430,6 +474,7 @@ class ReportWriter:
         return {
             "eco_report": eco_report_path,
             "eco_diff": eco_diff_path,
+            "diff_summary_html": diff_summary_path,
             "trace": trace_path,
         }
 
@@ -452,11 +497,15 @@ class ReportWriter:
         llm_info: dict[str, Any],
         error_message: str | None,
         baseline_verification: VerificationReport | None = None,
+        heal_history: Sequence[dict[str, Any]] = (),
+        baseline_cache_hit: bool = False,
+        strict_dfm: bool = False,
     ) -> list[str]:
         lines = [
             f"# EasyECO 工程变更报告 ({status})",
             "",
             f"- **生成时间 (UTC)**：`{generated_at}`",
+            f"- **运行模式**：`strict_dfm={strict_dfm}` | `baseline_cache_hit={baseline_cache_hit}` | `heal_rounds={len(heal_history) or 1}`",
             f"- **变更指令**：{instruction.strip()}",
             f"- **源工程 SHA-256**：`{source_sha256}` (源目录零篡改校验: `{source_intact}`)",
             f"- **输出工程 SHA-256**：`{output_sha256 or 'N/A (已回滚)'}`",
@@ -464,6 +513,21 @@ class ReportWriter:
         ]
         if error_message:
             lines.extend(["## 拦截 / 失败说明", "", f"> {error_message}", ""])
+        if len(heal_history) > 1 or any(not h.get("verify_passed", True) for h in heal_history):
+            lines.extend(
+                [
+                    "## 闭环自修复状态演进 (Self-Heal Timeline)",
+                    "",
+                    "| 轮次 | 快照重置 | 方案摘要 | CLI 核验 | 诊断原因 |",
+                    "| :--- | :--- | :--- | :--- | :--- |",
+                ]
+            )
+            for hr in heal_history:
+                errs = "; ".join(hr.get("errors") or []) or "-"
+                lines.append(
+                    f"| Round {hr.get('round')} | `{hr.get('snapshot_reset')}` | {hr.get('plan_summary')} | `{hr.get('verify_passed')}` | `{errs}` |"
+                )
+            lines.append("")
 
         lines.extend(
             [
