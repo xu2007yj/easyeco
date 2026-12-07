@@ -1,0 +1,185 @@
+"""Markdown report aggregator (`BENCHMARK_REPORT.md`) over `benchmarks/results/*/summary.json`."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Sequence
+
+from easyeco.bench.models import VendorBenchSummary
+
+__all__ = [
+    "generate_benchmark_report",
+    "load_vendor_summaries",
+    "render_benchmark_report",
+]
+
+
+def load_vendor_summaries(results_dir: Path | str) -> list[VendorBenchSummary]:
+    """Load persisted `summary.json` records sorted deterministically by vendor ID."""
+    root = Path(results_dir)
+    if not root.is_dir():
+        return []
+    by_vendor: dict[str, VendorBenchSummary] = {}
+    for summary_file in sorted(root.glob("*/summary.json")):
+        try:
+            summary = VendorBenchSummary.model_validate_json(summary_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        vid = summary.vendor.strip().lower()
+        # Single vendor counted strictly once (keep CLI-verified or newest timestamp).
+        prev = by_vendor.get(vid)
+        if prev is None:
+            by_vendor[vid] = summary
+        elif (summary.use_cli and not prev.use_cli) or (
+            summary.use_cli == prev.use_cli and summary.generated_at >= prev.generated_at
+        ):
+            by_vendor[vid] = summary
+    return [by_vendor[k] for k in sorted(by_vendor)]
+
+
+def render_benchmark_report(
+    summaries: Sequence[VendorBenchSummary],
+    *,
+    target_git_sha: str | None = None,
+) -> str:
+    """Render standardized Markdown `BENCHMARK_REPORT.md` complying with version & mode rules."""
+    generated_at = datetime.now(timezone.utc).isoformat()
+    filtered = [
+        s for s in summaries if not target_git_sha or s.git_commit_sha.startswith(target_git_sha)
+    ]
+
+    cli_summaries = [s for s in filtered if s.use_cli]
+    offline_summaries = [s for s in filtered if not s.use_cli]
+
+    sha_groups: dict[str, list[VendorBenchSummary]] = defaultdict(list)
+    for s in cli_summaries:
+        sha_groups[s.git_commit_sha].append(s)
+
+    primary_sha = "-"
+    if sha_groups:
+        primary_sha = max(
+            sha_groups.items(),
+            key=lambda kv: (
+                len(kv[1]),
+                sum(1 for item in kv[1] if not item.git_dirty),
+                sum(1 for item in kv[1] if item.all_passed),
+                max(item.generated_at for item in kv[1]),
+            ),
+        )[0]
+    elif filtered:
+        primary_sha = filtered[0].git_commit_sha
+
+    same_sha_cli = [s for s in cli_summaries if s.git_commit_sha == primary_sha]
+    same_sha_passing = [s for s in same_sha_cli if s.all_passed]
+    mixed_shas = len({s.git_commit_sha for s in filtered}) > 1
+    any_dirty = any(s.git_dirty for s in filtered)
+
+    lines: list[str] = [
+        "# EasyECO 多厂商大模型统一基准评测报告 (`BENCHMARK_REPORT`)",
+        "",
+        f"- **生成时间 (UTC)**：`{generated_at}`",
+        f"- **主基准代码版本 (`git_commit_sha`)**：`{primary_sha}`",
+        f"- **同版本真实 CLI 闭环通过厂商数（按厂商去重）**：`{len(same_sha_passing)} / {len(same_sha_cli)}`",
+        f"- **离线对照（`--no-cli`）厂商数**：`{len(offline_summaries)}`",
+        "",
+    ]
+
+    if mixed_shas or any_dirty:
+        lines.extend(
+            [
+                "> [!WARNING]",
+                (
+                    f"> 检测到版本/工作区状态提示：`mixed_git_shas={mixed_shas}` | `any_dirty={any_dirty}`。"
+                    "正式提交评审前请使用 `--require-clean-git` 在干净工作区同一 Commit 上重跑。"
+                ),
+                "",
+            ]
+        )
+
+    lines.extend(
+        [
+            "## 一、厂商级总览榜（单厂商严格仅计一次）",
+            "",
+            "| 厂商 (`vendor`) | API 实测模型版本 (`model_version`) | 核验模式 | Git SHA | 工作区 | 通过样例 | 自修复总轮次 | 平均推理耗时 | 总 Tokens | 整组判定 |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        ]
+    )
+
+    if not filtered:
+        lines.append("| - | - | - | - | - | - | - | - | - | 暂无压测存档 |")
+    else:
+        for s in filtered:
+            mode_txt = "真实 CLI 闭环 (`use_cli=true`)" if s.use_cli else "仅离线拓扑 (`--no-cli`)"
+            models_txt = ", ".join(s.model_versions_observed) or s.requested_model
+            dirty_txt = "DIRTY" if s.git_dirty else "CLEAN"
+            heal_sum = sum(max(1, c.heal_rounds) for c in s.cases)
+            verdict = "PASS" if s.all_passed else "FAIL"
+            lines.append(
+                f"| `{s.vendor}` | `{models_txt}` | {mode_txt} | `{s.git_commit_sha[:8]}` | `{dirty_txt}` | "
+                f"`{s.passed_cases}/{s.total_cases}` | `{heal_sum}` | `{s.avg_latency_ms} ms` | `{s.total_tokens}` | **{verdict}** |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## 二、厂商 × 案例全矩阵硬断言明细",
+            "",
+            "| 厂商 | 样例 (`case_id`) | 精确模型版本 | 预期/实测退出码 | 状态 | 实机 DRC (`SCH/PCB`) | 网表 Diff | 自愈轮次 | Tokens / Latency | 断言结果 |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        ]
+    )
+
+    failure_notes: list[str] = []
+    repro_entries: list[tuple[str, str, str]] = []
+    for s in filtered:
+        for c in s.cases:
+            drc_txt = (
+                f"`{c.sch_drc_errors}/{c.pcb_drc_errors}`"
+                if c.cli_verified and c.sch_drc_errors is not None
+                else "N/A"
+            )
+            net_txt = (
+                f"`mismatch={c.netlist_mismatch_count}`"
+                if c.cli_verified and c.netlist_mismatch_count is not None
+                else "N/A"
+            )
+            verdict = "PASS" if c.passed else "FAIL"
+            lines.append(
+                f"| `{s.vendor}` | `{c.case_id}` | `{c.model_version}` | `{c.expected_exit_code}/{c.actual_exit_code}` | "
+                f"`{c.status}` | {drc_txt} | {net_txt} | `{c.heal_rounds}` | `{c.total_tokens} / {c.latency_ms} ms` | **{verdict}** |"
+            )
+            repro_entries.append((s.vendor, c.case_id, c.repro_command))
+            if not c.passed and c.error:
+                failure_notes.append(f"- **`{s.vendor}` / `{c.case_id}`**：`{c.error}`")
+
+    lines.extend(["", "## 三、可复现单条执行命令", ""])
+    for vendor_id, case_id, cmd in repro_entries:
+        lines.append(f"- **`{vendor_id}` · `{case_id}`**：")
+        lines.append(f"  ```bash\n  {cmd}\n  ```")
+
+    lines.extend(["", "## 四、失败 / 降级透明度记录", ""])
+    if failure_notes:
+        lines.extend(failure_notes)
+    else:
+        lines.append("- 当前已归档评测样例无失败或降级项。")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_benchmark_report(
+    results_dir: Path | str,
+    output_path: Path | str | None = None,
+    *,
+    target_git_sha: str | None = None,
+) -> tuple[str, Path]:
+    """Scan `results_dir`, render `BENCHMARK_REPORT.md`, and save atomically."""
+    rdir = Path(results_dir)
+    out = Path(output_path) if output_path is not None else (rdir.parent / "BENCHMARK_REPORT.md")
+    summaries = load_vendor_summaries(rdir)
+    md = render_benchmark_report(summaries, target_git_sha=target_git_sha)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(md, encoding="utf-8", newline="\n")
+    return md, out

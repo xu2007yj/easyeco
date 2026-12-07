@@ -11,10 +11,12 @@ from rich.console import Console
 from rich.table import Table
 
 from easyeco.agent.workflow import EasyECOWorkflow
+from easyeco.bench.report import generate_benchmark_report
+from easyeco.bench.runner import BenchmarkRunner, get_default_bench_cases
 from easyeco.core.exceptions import EasyECOError, ExitCode
 from easyeco.core.jlc_cli import JlcCli
 from easyeco.core.topology import build_topology
-from easyeco.llm.adapter import ProviderRegistry
+from easyeco.llm.adapter import LlmAdapter, ProviderRegistry
 
 app = typer.Typer(
     name="easyeco",
@@ -22,6 +24,12 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+bench_app = typer.Typer(
+    name="bench",
+    help="Run standardized multi-vendor LLM benchmarks and generate BENCHMARK_REPORT.md.",
+    no_args_is_help=True,
+)
+app.add_typer(bench_app, name="bench")
 console = Console()
 
 
@@ -29,6 +37,17 @@ def _parse_csv_refs(raw: str | None) -> list[str]:
     if not raw:
         return []
     return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _parse_model_overrides(raw: str | None) -> dict[str, str]:
+    overrides: dict[str, str] = {}
+    for item in _parse_csv_refs(raw):
+        if "=" not in item:
+            raise typer.BadParameter(f"Invalid model override '{item}', expected vendor=model")
+        vendor, model = item.split("=", 1)
+        if vendor.strip() and model.strip():
+            overrides[vendor.strip().lower()] = model.strip()
+    return overrides
 
 
 @app.command()
@@ -186,6 +205,142 @@ def run(
     except EasyECOError as exc:
         console.print(f"[red][{exc.code_name}][/red] {exc.message}")
         raise typer.Exit(code=int(exc.exit_code)) from None
+
+
+@bench_app.command("run")
+def bench_run(
+    vendors: Optional[str] = typer.Option(
+        None,
+        "--vendors",
+        help="Comma-separated LLM vendors to evaluate (defaults to all configured cloud vendors).",
+    ),
+    models: Optional[str] = typer.Option(
+        None,
+        "--models",
+        help="Optional comma-separated vendor=model overrides (e.g. xiaomi=mimo-v2.6-flash).",
+    ),
+    cases: Optional[str] = typer.Option(
+        None,
+        "--cases",
+        help="Optional comma-separated case IDs subset (defaults to all 7 acceptance cases).",
+    ),
+    out_dir: Path = typer.Option(
+        Path("benchmarks/results"),
+        "--out-dir",
+        help="Directory for persisted per-vendor summary & audit archives.",
+    ),
+    report_out: Optional[Path] = typer.Option(
+        None,
+        "--report-out",
+        help="Output path for aggregated BENCHMARK_REPORT.md (defaults next to results dir).",
+    ),
+    use_cli: bool = typer.Option(
+        True,
+        "--use-cli/--no-cli",
+        help="Enable real JLCEDA Pro CLI sync/DRC/netlist verification (vs offline topology only).",
+    ),
+    resume: bool = typer.Option(
+        True,
+        "--resume/--no-resume",
+        help="Skip already-passed cases on matching git_commit_sha + use_cli + model.",
+    ),
+    require_clean_git: bool = typer.Option(
+        False,
+        "--require-clean-git",
+        help="Fail fast if source workspace has uncommitted changes.",
+    ),
+    no_baseline_cache: bool = typer.Option(
+        False,
+        "--no-baseline-cache",
+        help="Disable SHA-256 cached baseline CLI verification during benchmarks.",
+    ),
+    timeout_s: float = typer.Option(
+        90.0,
+        "--timeout-s",
+        help="Per-request LLM HTTP timeout in seconds.",
+    ),
+    strict_pass: bool = typer.Option(
+        False,
+        "--strict-pass",
+        help="Exit with code 4 if any evaluated vendor fails any benchmark case.",
+    ),
+) -> None:
+    """Execute unified 4-scenario benchmarks across vendors and regenerate BENCHMARK_REPORT.md."""
+    try:
+        vendor_list = _parse_csv_refs(vendors) or None
+        model_overrides = _parse_model_overrides(models)
+        all_specs = get_default_bench_cases()
+        if cases:
+            wanted = set(_parse_csv_refs(cases))
+            unknown = sorted(wanted - {s.case_id for s in all_specs})
+            if unknown:
+                raise typer.BadParameter(f"Unknown case_id(s): {', '.join(unknown)}")
+            selected_specs = [s for s in all_specs if s.case_id in wanted]
+        else:
+            selected_specs = all_specs
+
+        runner_obj = BenchmarkRunner(adapter=LlmAdapter(timeout_s=timeout_s))
+        summaries = runner_obj.run_all(
+            vendors=vendor_list,
+            model_overrides=model_overrides,
+            results_dir=out_dir,
+            cases=selected_specs,
+            use_cli=use_cli,
+            resume=resume,
+            require_clean_git=require_clean_git,
+            use_baseline_cache=not no_baseline_cache,
+            progress_cb=lambda msg: console.print(msg),
+        )
+        _, md_path = generate_benchmark_report(out_dir, output_path=report_out)
+
+        table = Table(title="EasyECO Benchmark Matrix Summary")
+        table.add_column("Vendor")
+        table.add_column("Model(s)")
+        table.add_column("CLI")
+        table.add_column("Passed")
+        table.add_column("Tokens")
+        table.add_column("Avg Latency")
+        table.add_column("Verdict")
+        for s in summaries:
+            table.add_row(
+                s.vendor,
+                ", ".join(s.model_versions_observed) or s.requested_model,
+                "YES" if s.use_cli else "no-cli",
+                f"{s.passed_cases}/{s.total_cases}",
+                str(s.total_tokens),
+                f"{s.avg_latency_ms} ms",
+                "PASS" if s.all_passed else "FAIL",
+            )
+        console.print(table)
+        console.print(f"Benchmark report -> {md_path}")
+        if strict_pass and any(not s.all_passed for s in summaries):
+            raise typer.Exit(code=int(ExitCode.EXIT_VERIFY_FAILED))
+    except EasyECOError as exc:
+        console.print(f"[red][{exc.code_name}][/red] {exc.message}")
+        raise typer.Exit(code=int(exc.exit_code)) from None
+
+
+@bench_app.command("report")
+def bench_report(
+    results_dir: Path = typer.Option(
+        Path("benchmarks/results"),
+        "--results-dir",
+        help="Directory holding `<vendor>/summary.json` archives.",
+    ),
+    out: Path = typer.Option(
+        Path("benchmarks/BENCHMARK_REPORT.md"),
+        "--out",
+        help="Output Markdown path for `BENCHMARK_REPORT.md`.",
+    ),
+    git_sha: Optional[str] = typer.Option(
+        None,
+        "--git-sha",
+        help="Optional git SHA prefix filter for report aggregation.",
+    ),
+) -> None:
+    """Aggregate archived vendor results into `BENCHMARK_REPORT.md`."""
+    _, md_path = generate_benchmark_report(results_dir, output_path=out, target_git_sha=git_sha)
+    console.print(f"Generated benchmark report -> {md_path}")
 
 
 if __name__ == "__main__":
