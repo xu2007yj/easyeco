@@ -219,3 +219,39 @@ def test_post_patch_detects_coordinate_drift_subcircuit_change_and_sch_pcb_misma
         assert {"COORDINATE_DRIFT", "SUBCIRCUIT_MODIFIED", "SCH_PCB_NET_MISMATCH"}.issubset(rule_ids)
     finally:
         snap.cleanup()
+
+
+def test_post_patch_detects_bottom_layer_flip_on_locked_component(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    shutil.copytree(FIXTURE_DIR, src)
+    snap = SnapshotManager.create(src)
+    try:
+        before_graph = build_topology(src)
+        r1_pcb_id = before_graph.get_component("R1").pcb_record_id
+        assert r1_pcb_id
+        proj = load_project(snap.work_dir)
+        pcb_doc = next(iter(proj.pcbs.values()))
+        pcb_main = pcb_doc.main_section
+        assert pcb_main is not None
+        for rec in pcb_main.records:
+            if rec.type == "COMPONENT" and rec.id == r1_pcb_id:
+                rec.body["layerId"] = 2
+        pcb_doc.save()
+
+        after_graph = build_topology(snap.work_dir)
+        gate = SafetyGate()
+        with pytest.raises(SafetyBlockedError) as exc_info:
+            gate.enforce_post_patch(
+                before_graph,
+                after_graph,
+                snapshot=snap,
+                position_locked_refs=["R1"],
+                protected_subcircuit_refs=[],
+            )
+
+        assert exc_info.value.exit_code == ExitCode.EXIT_SAFETY_BLOCKED
+        assert snap.rolled_back is True
+        violations = exc_info.value.details["report"]["violations"]
+        assert any("layer" in (v.get("message", "") + v.get("rule_id", "")).lower() for v in violations)
+    finally:
+        snap.cleanup()

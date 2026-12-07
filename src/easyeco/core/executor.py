@@ -210,11 +210,57 @@ def _upsert_component_attrs(
                         except json.JSONDecodeError:
                             pass
 
+        if "FootprintName" in attrs:
+            fp_title = attrs["FootprintName"]
+            matched_fp_uuid = next(
+                (s.uuid for s in sheet_doc.sections if s.doc_type == "FOOTPRINT" and s.title == fp_title),
+                None,
+            ) or next(
+                (
+                    s.uuid
+                    for container in [*proj.sheets.values(), *proj.pcbs.values()]
+                    for s in container.sections
+                    if s.doc_type == "FOOTPRINT" and s.title == fp_title
+                ),
+                None,
+            )
+            for rec in sheet_sec.records:
+                if rec.type == "COMPONENT" and rec.id in parent_ids:
+                    comp_attrs = rec.body.setdefault("attrs", {})
+                    comp_attrs["FootprintName"] = json.dumps(
+                        {"name": fp_title, "uuid": matched_fp_uuid or "", "source": ""},
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    )
+                elif (
+                    matched_fp_uuid
+                    and rec.type == "ATTR"
+                    and rec.body.get("parentId") in parent_ids
+                    and rec.body.get("key") == "Footprint"
+                ):
+                    rec.body["value"] = matched_fp_uuid
+
+    footprint_swapped = False
     if comp.pcb_record_id:
         for pcb_doc in proj.pcbs.values():
             pcb_sec = pcb_doc.main_section
             if pcb_sec is None:
                 continue
+            matched_pcb_fp_sec = (
+                next(
+                    (
+                        s
+                        for s in pcb_doc.sections
+                        if s.doc_type == "FOOTPRINT" and s.title == attrs["FootprintName"]
+                    ),
+                    None,
+                )
+                if "FootprintName" in attrs
+                else None
+            )
+            matched_pcb_fp_uuid = matched_pcb_fp_sec.uuid if matched_pcb_fp_sec else None
+            if matched_pcb_fp_uuid and matched_pcb_fp_uuid != comp.footprint_uuid:
+                footprint_swapped = True
             for rec in pcb_sec.records:
                 if rec.type == "COMPONENT" and rec.id == comp.pcb_record_id:
                     comp_attrs = rec.body.setdefault("attrs", {})
@@ -223,9 +269,9 @@ def _upsert_component_attrs(
                         pcb_updated.append(k)
                     if "Name" in attrs:
                         raw_dev = comp_attrs.get("DeviceName")
-                        if isinstance(raw_dev, str) and raw_dev.strip().startswith("{"):
+                        if isinstance(dev_name := raw_dev, str) and dev_name.strip().startswith("{"):
                             try:
-                                dev_obj = json.loads(raw_dev)
+                                dev_obj = json.loads(dev_name)
                                 if isinstance(dev_obj, dict):
                                     dev_obj["name"] = attrs["Name"]
                                     comp_attrs["DeviceName"] = json.dumps(
@@ -233,12 +279,66 @@ def _upsert_component_attrs(
                                     )
                             except json.JSONDecodeError:
                                 pass
+                    if "FootprintName" in attrs:
+                        comp_attrs["FootprintName"] = attrs["FootprintName"]
                 elif rec.type == "ATTR" and rec.body.get("parentId") == comp.pcb_record_id:
                     k = str(rec.body.get("key") or "")
                     if k in attrs:
                         rec.body["value"] = attrs[k]
                         if k not in pcb_updated:
                             pcb_updated.append(k)
+                    elif matched_pcb_fp_uuid and k == "Footprint":
+                        rec.body["value"] = matched_pcb_fp_uuid
+                        if "Footprint" not in pcb_updated:
+                            pcb_updated.append("Footprint")
+            if footprint_swapped and matched_pcb_fp_sec is not None:
+                # Remap PAD_NET elem_ids to match new footprint PAD ids and detach copper near swapped component.
+                pad_elem_by_num = {
+                    str(r.body.get("num") or r.id): r.id
+                    for r in matched_pcb_fp_sec.records
+                    if r.type == "PAD"
+                }
+                old_pad_pts = [
+                    pt
+                    for pnum in comp.pads
+                    if (pt := _board_pad_coord(comp, pnum)) is not None
+                ]
+                cx0 = float(comp.pcb_x) if comp.pcb_x is not None else None
+                cy0 = float(comp.pcb_y) if comp.pcb_y is not None else None
+                for rec in pcb_sec.records:
+                    if rec.type == "PAD_NET":
+                        parsed = _parse_pad_net_id(rec.id)
+                        if parsed and parsed[0] == comp.pcb_record_id:
+                            try:
+                                arr = json.loads(rec.id)
+                                orig_elem = str(arr[3]) if isinstance(arr, list) and len(arr) > 3 else ""
+                            except json.JSONDecodeError:
+                                orig_elem = ""
+                            new_elem = pad_elem_by_num.get(parsed[1], orig_elem)
+                            new_pid = json.dumps(
+                                ["PAD_NET", comp.pcb_record_id, parsed[1], new_elem],
+                                separators=(",", ":"),
+                            )
+                            rec.head["id"] = new_pid
+                if old_pad_pts or (cx0 is not None and cy0 is not None):
+                    def _near_swapped_comp(rec_item: Record) -> bool:
+                        if rec_item.type != "LINE" or rec_item.body.get("locked"):
+                            return False
+                        sx, sy = float(rec_item.body.get("startX", 0.0)), float(rec_item.body.get("startY", 0.0))
+                        ex, ey = float(rec_item.body.get("endX", 0.0)), float(rec_item.body.get("endY", 0.0))
+                        for ox, oy in old_pad_pts:
+                            if _points_close(sx, sy, ox, oy, tol=6.0) or _points_close(ex, ey, ox, oy, tol=6.0):
+                                return True
+                        if cx0 is not None and cy0 is not None:
+                            dx, dy = ex - sx, ey - sy
+                            l2 = dx * dx + dy * dy
+                            t = 0.0 if l2 <= 1e-9 else max(0.0, min(1.0, ((cx0 - sx) * dx + (cy0 - sy) * dy) / l2))
+                            dist = math.hypot(cx0 - (sx + t * dx), cy0 - (sy + t * dy))
+                            if dist <= 55.0:
+                                return True
+                        return False
+
+                    pcb_sec.records = [r for r in pcb_sec.records if not _near_swapped_comp(r)]
 
     return {
         "refdes": comp.refdes,
@@ -246,6 +346,7 @@ def _upsert_component_attrs(
         "sch_updated": sch_updated,
         "sch_inserted": sch_inserted,
         "pcb_updated": sorted(set(pcb_updated)),
+        "footprint_swapped": footprint_swapped,
     }
 
 
@@ -427,14 +528,17 @@ def _apply_remap_sch(
 
 
 def _board_pad_coord(comp: ComponentNode, pad_num: str) -> tuple[float, float] | None:
-    """Transform a footprint-local PadNode coordinate into board coordinates."""
+    """Transform a footprint-local PadNode coordinate into board coordinates (top or bottom layer)."""
     pad = comp.pads.get(pad_num)
     if pad is None or pad.x is None or pad.y is None or comp.pcb_x is None or comp.pcb_y is None:
         return None
+    # Empirically verified against JLCEDA Pro 4.1.126: Bottom Layer (layerId==2) flips local Y before CCW rotation.
+    lx = float(pad.x)
+    ly = -float(pad.y) if getattr(comp, "pcb_layer", 1) == 2 else float(pad.y)
     rad = math.radians(comp.pcb_angle or 0.0)
     cos_a, sin_a = math.cos(rad), math.sin(rad)
-    bx = float(comp.pcb_x) + (float(pad.x) * cos_a - float(pad.y) * sin_a)
-    by = float(comp.pcb_y) + (float(pad.x) * sin_a + float(pad.y) * cos_a)
+    bx = float(comp.pcb_x) + (lx * cos_a - ly * sin_a)
+    by = float(comp.pcb_y) + (lx * sin_a + ly * cos_a)
     return (bx, by)
 
 
@@ -678,12 +782,12 @@ def _apply_add_passive(
 
     new_sch_id = _new_uid()
     new_uid_attr = f"gge_{uuid.uuid4().hex[:8]}"
-    new_part_id = f"pid_{uuid.uuid4().hex[:12]}"
 
     cloned_body = json.loads(json.dumps(tpl_comp_rec.body))
     cloned_body["x"] = new_sch_x
     cloned_body["y"] = new_sch_y
-    cloned_body["partId"] = new_part_id
+    if "partId" not in cloned_body or not cloned_body["partId"]:
+        cloned_body["partId"] = tpl_comp_rec.body.get("partId", "")
     sch_sec.records.append(
         Record(head={"type": "COMPONENT", "ticket": sheet_doc.next_ticket(), "id": new_sch_id}, body=cloned_body)
     )
@@ -746,13 +850,83 @@ def _apply_add_passive(
             )
             if tpl_pcb_comp is None:
                 continue
-            max_pcb_y = max(
-                (c.pcb_y for c in graph.components.values() if c.pcb_y is not None),
-                default=300.0,
+            # Pick an interior PCB coordinate inside BOARD_OUTLINE avoiding existing components.
+            bx0, by0, bx1, by1 = 100.0, 100.0, 1400.0, 900.0
+            for rec in pcb_sec.records:
+                if rec.type == "POLY" and rec.body.get("layerId") == 11:
+                    path = rec.body.get("path")
+                    if isinstance(path, list) and len(path) >= 5 and path[0] == "R":
+                        rx, ry, rw, rh = float(path[1]), float(path[2]), float(path[3]), float(path[4])
+                        bx0 = rx + 90.0
+                        bx1 = rx + rw - 90.0
+                        by0 = max(0.0, ry - rh) + 90.0
+                        by1 = ry - 90.0
+                        break
+            existing_xy = [
+                (float(c.pcb_x), float(c.pcb_y))
+                for c in graph.components.values()
+                if c.pcb_x is not None and c.pcb_y is not None
+            ]
+            pcb_segments = [
+                (
+                    float(r.body.get("startX", 0.0)),
+                    float(r.body.get("startY", 0.0)),
+                    float(r.body.get("endX", 0.0)),
+                    float(r.body.get("endY", 0.0)),
+                )
+                for r in pcb_sec.records
+                if r.type == "LINE"
+            ]
+            pcb_vias = [
+                (float(r.body.get("centerX", 0.0)), float(r.body.get("centerY", 0.0)))
+                for r in pcb_sec.records
+                if r.type == "VIA"
+            ]
+
+            def _spot_clear(px: float, py: float) -> bool:
+                if any(math.hypot(px - ex, py - ey) < 120.0 for ex, ey in existing_xy):
+                    return False
+                if any(math.hypot(px - vx, py - vy) < 60.0 for vx, vy in pcb_vias):
+                    return False
+                for sx, sy, ex, ey in pcb_segments:
+                    dx, dy = ex - sx, ey - sy
+                    l2 = dx * dx + dy * dy
+                    t = 0.0 if l2 <= 1e-9 else max(0.0, min(1.0, ((px - sx) * dx + (py - sy) * dy) / l2))
+                    if math.hypot(px - (sx + t * dx), py - (sy + t * dy)) < 65.0:
+                        return False
+                return True
+
+            anchor_pcb_x = float(
+                (anchor_comp.pcb_x if anchor_comp and anchor_comp.pcb_x is not None else template.pcb_x)
+                or (bx0 + bx1) / 2.0
             )
+            anchor_pcb_y = float(
+                (anchor_comp.pcb_y if anchor_comp and anchor_comp.pcb_y is not None else template.pcb_y)
+                or (by0 + by1) / 2.0
+            )
+            new_pcb_x = max(bx0, min(bx1, anchor_pcb_x))
+            new_pcb_y = max(by0, min(by1, anchor_pcb_y))
+            placed_spot = False
+            for d_y in (0.0, 140.0, -140.0, 220.0, -220.0, 300.0):
+                for d_x in (0.0, 140.0, -140.0, 220.0, -220.0, 300.0):
+                    cx = round(anchor_pcb_x + d_x)
+                    cy = round(anchor_pcb_y + d_y)
+                    if bx0 <= cx <= bx1 and by0 <= cy <= by1 and _spot_clear(cx, cy):
+                        new_pcb_x, new_pcb_y = float(cx), float(cy)
+                        placed_spot = True
+                        break
+                if placed_spot:
+                    break
+            if not placed_spot:
+                for gy in range(int(by0), int(by1) + 1, 60):
+                    for gx in range(int(bx0), int(bx1) + 1, 60):
+                        if _spot_clear(float(gx), float(gy)):
+                            new_pcb_x, new_pcb_y = float(gx), float(gy)
+                            placed_spot = True
+                            break
+                    if placed_spot:
+                        break
             new_pcb_id = _new_uid()
-            new_pcb_x = float(template.pcb_x or 300.0)
-            new_pcb_y = float(round(max_pcb_y + 120.0))
             pdx = new_pcb_x - float(tpl_pcb_comp.body.get("x", 0.0))
             pdy = new_pcb_y - float(tpl_pcb_comp.body.get("y", 0.0))
 
@@ -832,6 +1006,7 @@ def _cli_sync_and_reroute(
     work_dir: Path,
     remapped_signal_nets: list[str],
     *,
+    extra_keep_route_nets: list[str] = (),
     do_sync: bool,
     do_reroute: bool,
 ) -> tuple[bool, bool, dict[str, Any]]:
@@ -847,15 +1022,18 @@ def _cli_sync_and_reroute(
         cli_synced = cli.sync_pcb_changes(work_dir)
         _ensure_trailing_pipes(work_dir)
 
-    nets = sorted({n for n in remapped_signal_nets if n and classify_net_name(n) == "SIGNAL"})
-    if do_reroute and nets:
-        # Remove old unlocked traces/vias on remapped signal nets before autorouting those nets.
-        proj_before_route = load_project(work_dir)
-        cleared_before_reroute = _strip_unlocked_signal_copper(proj_before_route, nets)
-        proj_before_route.save_all()
-        _ensure_trailing_pipes(work_dir)
+    strip_nets = sorted({n for n in remapped_signal_nets if n and classify_net_name(n) == "SIGNAL"})
+    route_nets = sorted(set(strip_nets) | {n for n in extra_keep_route_nets if n})
+    if do_reroute and route_nets:
+        # Remove old unlocked traces/vias on remapped signal nets before autorouting.
+        cleared_before_reroute = 0
+        if strip_nets:
+            proj_before_route = load_project(work_dir)
+            cleared_before_reroute = _strip_unlocked_signal_copper(proj_before_route, strip_nets)
+            proj_before_route.save_all()
+            _ensure_trailing_pipes(work_dir)
 
-        nets_json = json.dumps(nets)
+        nets_json = json.dumps(route_nets)
         js = f"""
 const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
 async function pollReady(fn) {{
@@ -931,6 +1109,7 @@ class EcoExecutor:
         proj = load_project(target_dir)
         applied: list[dict[str, Any]] = []
         remapped_signal_nets: list[str] = []
+        extra_keep_route_nets: list[str] = []
         added_components: list[str] = []
         working_graph = before_graph
 
@@ -940,6 +1119,10 @@ class EcoExecutor:
                 if comp is None:
                     raise InvalidInputError(f"Unknown component '{op.refdes}' in REPLACE_COMPONENT")
                 detail = _upsert_component_attrs(proj, comp, op.resolved_attributes())
+                if detail.get("footprint_swapped"):
+                    for p in comp.pins.values():
+                        if p.net and p.net not in extra_keep_route_nets:
+                            extra_keep_route_nets.append(p.net)
                 applied.append({"index": idx, "op": op.op, **detail})
 
             elif isinstance(op, UpdateComponentAttrOp):
@@ -947,6 +1130,10 @@ class EcoExecutor:
                 if comp is None:
                     raise InvalidInputError(f"Unknown component '{op.refdes}' in UPDATE_COMPONENT_ATTR")
                 detail = _upsert_component_attrs(proj, comp, op.resolved_attributes())
+                if detail.get("footprint_swapped"):
+                    for p in comp.pins.values():
+                        if p.net and p.net not in extra_keep_route_nets:
+                            extra_keep_route_nets.append(p.net)
                 applied.append({"index": idx, "op": op.op, **detail})
 
             elif isinstance(op, RemapPinNetOp):
@@ -986,6 +1173,9 @@ class EcoExecutor:
             elif isinstance(op, AddPassiveOnNetOp):
                 detail = _apply_add_passive(proj, working_graph, op)
                 added_components.append(detail["refdes"])
+                for cand in (op.net_a, op.net_b):
+                    if cand and cand not in extra_keep_route_nets:
+                        extra_keep_route_nets.append(cand)
                 applied.append({"index": idx, "op": op.op, **detail})
                 proj.save_all()
                 _ensure_trailing_pipes(target_dir)
@@ -1001,11 +1191,14 @@ class EcoExecutor:
         cli_synced = False
         pcb_rerouted = False
         route_details: dict[str, Any] = {}
-        if cli is not None and (sync_pcb_via_cli or (reroute_remapped_nets and remapped_signal_nets)):
+        if cli is not None and (
+            sync_pcb_via_cli or (reroute_remapped_nets and (remapped_signal_nets or extra_keep_route_nets))
+        ):
             cli_synced, pcb_rerouted, route_details = _cli_sync_and_reroute(
                 cli,
                 target_dir,
                 remapped_signal_nets,
+                extra_keep_route_nets=extra_keep_route_nets,
                 do_sync=sync_pcb_via_cli,
                 do_reroute=reroute_remapped_nets,
             )

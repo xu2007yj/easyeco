@@ -119,6 +119,8 @@ class ReplaceComponentOp(BaseModel):
             merged[normalize_bom_attr_key(raw_k)] = raw_v
         if self.new_value:
             merged.setdefault("Value", self.new_value.strip())
+        if self.new_footprint:
+            merged.setdefault("FootprintName", self.new_footprint.strip())
         if self.new_manufacturer:
             merged.setdefault("Manufacturer", self.new_manufacturer.strip())
         if self.new_mpn:

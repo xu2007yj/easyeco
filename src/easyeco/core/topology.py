@@ -106,6 +106,7 @@ class PadNode(BaseModel):
     pad_num: str
     x: float | None = None
     y: float | None = None
+    layer: int = 1
     net: str | None = None
     pad_id: str = ""
 
@@ -127,6 +128,7 @@ class ComponentNode(BaseModel):
     pcb_x: float | None = None
     pcb_y: float | None = None
     pcb_angle: float = 0.0
+    pcb_layer: int = 1
     pcb_locked: bool = False
     device_uuid: str | None = None
     device_name: str | None = None
@@ -341,6 +343,7 @@ def _parse_footprint_section(sec: DocSection) -> _FootprintDef:
             "num": num,
             "x": float(rec.body.get("centerX", 0.0) or 0.0),
             "y": float(rec.body.get("centerY", 0.0) or 0.0),
+            "layer": int(rec.body.get("layerId", 1) or 1),
         }
     return _FootprintDef(uuid=sec.uuid, title=title, pads=pads)
 
@@ -478,7 +481,7 @@ class CircuitTopologyGraph(BaseModel):
                 "footprint": comp.footprint_name,
                 "footprint_uuid": comp.footprint_uuid,
                 "sch_pos": [comp.sch_x, comp.sch_y, comp.sch_rotation, comp.sch_mirror],
-                "pcb_pos": [comp.pcb_x, comp.pcb_y, comp.pcb_angle],
+                "pcb_pos": [comp.pcb_x, comp.pcb_y, comp.pcb_angle, comp.pcb_layer],
                 "pins": {k: comp.pins[k].net for k in sorted(comp.pins)},
                 "pads": {k: comp.pads[k].net for k in sorted(comp.pads)},
             }
@@ -750,6 +753,7 @@ def _parse_pcb_side(
                         pad_num=pnum,
                         x=pad_def["x"],
                         y=pad_def["y"],
+                        layer=int(pad_def.get("layer", 1)),
                         pad_id=pad_def["elem_id"],
                     )
             entry = {
@@ -760,6 +764,7 @@ def _parse_pcb_side(
                 "pcb_x": float(rec.body.get("x", 0.0) or 0.0),
                 "pcb_y": float(rec.body.get("y", 0.0) or 0.0),
                 "pcb_angle": float(rec.body.get("angle", 0.0) or 0.0),
+                "pcb_layer": int(rec.body.get("layerId", 1) or 1),
                 "pcb_locked": bool(rec.body.get("locked", False)),
                 "footprint_uuid": fp_uuid or None,
                 "footprint_name": _resolve_footprint_name(rec.body, comp_attrs, fp, dev),
@@ -912,6 +917,7 @@ def build_topology(source: EprjProject | Path | str) -> CircuitTopologyGraph:
             target.pcb_x = pentry["pcb_x"]
             target.pcb_y = pentry["pcb_y"]
             target.pcb_angle = pentry["pcb_angle"]
+            target.pcb_layer = pentry["pcb_layer"]
             target.pcb_locked = pentry["pcb_locked"]
             if not target.footprint_name and pentry["footprint_name"]:
                 target.footprint_name = pentry["footprint_name"]

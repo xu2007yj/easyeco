@@ -354,6 +354,7 @@ class SafetyGate:
                 ("pcb_x", b_comp.pcb_x, a_comp.pcb_x),
                 ("pcb_y", b_comp.pcb_y, a_comp.pcb_y),
                 ("pcb_angle", b_comp.pcb_angle, a_comp.pcb_angle),
+                ("pcb_layer", b_comp.pcb_layer, a_comp.pcb_layer),
                 ("sch_x", b_comp.sch_x, a_comp.sch_x),
                 ("sch_y", b_comp.sch_y, a_comp.sch_y),
             ):
