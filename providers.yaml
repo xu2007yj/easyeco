@@ -1,6 +1,7 @@
 # EasyECO LLM Vendor & Gateway Matrix (zero secrets stored here; keys resolved from env / .env)
 # `vendors` strictly lists true model creators (1 vendor = 1 deduplicated score entry).
 # `gateways` lists shared aggregation gateways referenced under each vendor's `routes`.
+# Runtime default output cap is 4096 tokens (>= 4096 across all vendors); thinking routes use 8192.
 default_vendor: xiaomi
 default_gateway: auto
 
@@ -38,6 +39,7 @@ vendors:
         api_key_env: XIAOMI_API_KEY
         default_model: mimo-v2.6-flash
         supports_json_mode: false
+        default_max_tokens: 8192
 
   deepseek:
     vendor: deepseek
@@ -50,14 +52,17 @@ vendors:
         api_key_env: DEEPSEEK_API_KEY
         default_model: deepseek-chat
         supports_json_mode: true
+        default_max_tokens: 8192
       wasu:
         default_model: deepseek-v4.1-flash
+        default_max_tokens: 8192
       aliyun_bailian:
         default_model: deepseek-v3
       siliconflow:
         default_model: deepseek-ai/DeepSeek-V3
       openrouter:
         default_model: deepseek/deepseek-chat
+        default_max_tokens: 8192
 
   alibaba:
     vendor: alibaba
@@ -72,12 +77,14 @@ vendors:
         supports_json_mode: false
       wasu:
         default_model: qwen3.8-flash
+        default_max_tokens: 8192
       aliyun_bailian:
         default_model: qwen-plus
       siliconflow:
         default_model: Qwen/Qwen2.5-72B-Instruct
       openrouter:
         default_model: qwen/qwen-plus
+        default_max_tokens: 8192
 
   zhipu:
     vendor: zhipu
@@ -92,10 +99,12 @@ vendors:
         supports_json_mode: false
       wasu:
         default_model: glm-5.3-flash
+        default_max_tokens: 8192
       siliconflow:
         default_model: THUDM/glm-4-9b-chat
       openrouter:
         default_model: z-ai/glm-4.5
+        default_max_tokens: 8192
 
   moonshot:
     vendor: moonshot
@@ -110,10 +119,12 @@ vendors:
         supports_json_mode: false
       wasu:
         default_model: kimi-k2.6
+        default_max_tokens: 8192
       siliconflow:
         default_model: moonshotai/Kimi-K2-Instruct
       openrouter:
         default_model: moonshotai/kimi-k2
+        default_max_tokens: 8192
 
   minimax:
     vendor: minimax
@@ -128,8 +139,10 @@ vendors:
         supports_json_mode: false
       wasu:
         default_model: MiniMax-M2.5
+        default_max_tokens: 8192
       openrouter:
         default_model: minimax/minimax-m1
+        default_max_tokens: 8192
 
   bytedance:
     vendor: bytedance
@@ -144,6 +157,7 @@ vendors:
         supports_json_mode: false
       wasu:
         default_model: doubao-seed-2.0-mini
+        default_max_tokens: 8192
 
   tencent:
     vendor: tencent
@@ -192,9 +206,11 @@ vendors:
         api_key_env: OPENAI_API_KEY
         default_model: gpt-4o-mini
         supports_json_mode: true
+        default_max_tokens: 8192
       openrouter:
         default_model: openai/gpt-4o-mini
         supports_json_mode: true
+        default_max_tokens: 8192
 
   anthropic:
     vendor: anthropic
@@ -207,8 +223,10 @@ vendors:
         api_key_env: ANTHROPIC_API_KEY
         default_model: claude-3-5-sonnet-latest
         supports_json_mode: false
+        default_max_tokens: 8192
       openrouter:
         default_model: anthropic/claude-3.5-haiku
+        default_max_tokens: 8192
 
   google:
     vendor: google
@@ -221,8 +239,10 @@ vendors:
         api_key_env: GEMINI_API_KEY
         default_model: gemini-2.5-flash
         supports_json_mode: false
+        default_max_tokens: 8192
       openrouter:
         default_model: google/gemini-2.5-flash
+        default_max_tokens: 8192
 
   xai:
     vendor: xai
@@ -235,8 +255,10 @@ vendors:
         api_key_env: XAI_API_KEY
         default_model: grok-2-latest
         supports_json_mode: false
+        default_max_tokens: 8192
       openrouter:
         default_model: x-ai/grok-3-mini
+        default_max_tokens: 8192
 
   mistral:
     vendor: mistral

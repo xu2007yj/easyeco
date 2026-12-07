@@ -34,6 +34,7 @@ _SECRET_MASK_RE = re.compile(
 )
 
 _GATEWAY_PRIORITY = ("direct", "wasu", "aliyun_bailian", "openrouter", "siliconflow")
+DEFAULT_MAX_TOKENS = 4096
 
 
 def redact_secrets(text: str, known_secrets: Sequence[str] = ()) -> str:
@@ -110,6 +111,7 @@ class RouteConfig(BaseModel):
     extra_headers: dict[str, str] = Field(default_factory=dict)
     omit_temperature: bool = False
     default_temperature: float | None = None
+    default_max_tokens: int | None = None
     max_tokens_cap: int | None = None
 
 
@@ -139,6 +141,7 @@ class ResolvedProvider(BaseModel):
     extra_headers: dict[str, str] = Field(default_factory=dict)
     omit_temperature: bool = False
     default_temperature: float | None = None
+    default_max_tokens: int | None = None
     max_tokens_cap: int | None = None
 
 
@@ -400,6 +403,7 @@ class ProviderRegistry:
             extra_headers=extra_headers,
             omit_temperature=route.omit_temperature,
             default_temperature=route.default_temperature,
+            default_max_tokens=route.default_max_tokens,
             max_tokens_cap=route.max_tokens_cap,
         )
 
@@ -453,11 +457,24 @@ class LlmAdapter:
         messages: Sequence[LlmMessage],
         *,
         temperature: float = 0.0,
-        max_tokens: int = 2048,
+        max_tokens: int | None = None,
     ) -> LlmResponse:
         """Execute a single chat completion against `provider` and return normalized telemetry."""
         t0 = time.perf_counter()
-        eff_max_tokens = min(max_tokens, provider.max_tokens_cap) if provider.max_tokens_cap else max_tokens
+        base_budget = (
+            max_tokens
+            if max_tokens is not None
+            else (
+                provider.default_max_tokens
+                if provider.default_max_tokens is not None
+                else DEFAULT_MAX_TOKENS
+            )
+        )
+        eff_max_tokens = (
+            min(base_budget, provider.max_tokens_cap)
+            if provider.max_tokens_cap
+            else base_budget
+        )
         eff_temp = provider.default_temperature if provider.default_temperature is not None else temperature
         url, headers, payload = self._build_request(
             provider, messages, temperature=eff_temp, max_tokens=eff_max_tokens

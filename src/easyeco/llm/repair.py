@@ -150,7 +150,7 @@ class JsonRepairMiddleware:
         messages: Sequence[LlmMessage],
         *,
         temperature: float = 0.0,
-        max_tokens: int = 2048,
+        max_tokens: int | None = None,
     ) -> PlanRepairResult:
         """Query `adapter`, validate as `EcoPlan`, and send exact schema errors for repair."""
         convo: list[LlmMessage] = list(messages)
