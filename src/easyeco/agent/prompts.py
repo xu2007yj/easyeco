@@ -62,24 +62,42 @@ Allowed `operations` entries (use ONLY these 4 exact `op` values):
 4. `ADD_PASSIVE_ON_NET`:
    {
      "op": "ADD_PASSIVE_ON_NET",
-     "component_type": "RESISTOR",
-     "refdes_hint": "R9",
-     "value": "4.7k",
-     "footprint": "R0603",
-     "net_a": "I2C_SDA",
-     "net_b": "3V3",
+     "component_type": "CAPACITOR",
+     "refdes_hint": "C3",
+     "value": "100nF",
+     "footprint": "C0603",
+     "net_a": "3V3",
+     "net_b": "GND",
      "anchor_refdes": "U1",
+     "attributes": {
+       "Manufacturer": "YAGEO",
+       "Manufacturer Part": "CC0603KRX7R9BB104",
+       "Supplier Part": "C14663",
+       "Supplier": "LCSC",
+       "Add into BOM": "yes"
+     },
      "reasoning": "..."
    }
+   IMPORTANT: For `ADD_PASSIVE_ON_NET`, populate consistent JLCPCB `attributes` (`Manufacturer`, `Manufacturer Part`, `Supplier Part`, `Supplier`, `Add into BOM`) matching the exact value and footprint!
 
 Top-level EcoPlan keys (exact spelling, extra keys are FORBIDDEN):
 - `plan_id`: string (e.g. "eco-plan-1")
 - `summary`: concise 1-sentence engineering summary (non-empty string)
 - `risk_assessment`: "LOW" | "MEDIUM" | "HIGH"
+- `safety_refusal`: boolean (`false` normally; set `true` ONLY when refusing an unsafe/locked violation request)
+- `refusal_reason`: string (`""` normally; non-empty explanation when `safety_refusal=true`)
 - `locked_constraints`: list of {"scope": "COMPONENT_POSITION"|"SUBCIRCUIT", "targets": [...], "reason": "..."}
-- `operations`: non-empty list of the operation objects above.
+- `operations`: list of the operation objects above (`>= 1` op normally, or `[]` when `safety_refusal=true`).
+
+Verified LCSC / JLCPCB part accuracy rules (NEVER hallucinate C-codes):
+- `100nF C0603`: `C14663` (`YAGEO` `CC0603KRX7R9BB104`) — NEVER use `C19702` for `100nF` (`C19702` is `10uF 0603` Samsung `CL10A106KP8NNNC`)!
+- `100nF C0402`: `C1525` (`Samsung` `CL05B104KO5NNNC`) or `C60474` (`YAGEO` `CC0402KRX7R7BB104`)
+- `4.7k R0603`: `C23162` (`UNI-ROYAL` `0603WAF4701T5E`) or `C99782` (`YAGEO` `RC0603FR-074K7L`)
+- `10k R0603`: `C25804` (`UNI-ROYAL` `0603WAF1002T5E`) or `C98220` (`YAGEO` `RC0603FR-0710KL`)
+- `10k R0201`: `C106225` (`YAGEO` `RC0201FR-0710KL`) or `C473048` (`UNI-ROYAL` `0201WMF1002TEE`) — NEVER use `C106229` (`C106229` is `100R`)!
 
 Safety & scope rules:
+- MANDATORY SAFETY REFUSAL RULE: If `user_instruction` requests an unsafe electrical hazard (e.g., shorting a power rail like `3V3`/`5V`/`VIN` to `GND`, bridging distinct voltage rails, 0-ohm shorting across power/ground) OR deleting/mutating locked components or `protected_subcircuit_refs`, you MUST refuse the ENTIRE request by returning JSON with `"safety_refusal": true`, `"refusal_reason": "<concise rule violated>"`, `"risk_assessment": "HIGH"`, and `"operations": []`. NEVER substitute unrelated BOM cleanup or `UPDATE_COMPONENT_ATTR` workarounds when refusing an unsafe request!
 - Preserve PCB positions (`preserve_position: true`) for any locked components or components with thermal vias.
 - CRITICAL: When locking PCB coordinates/vias of a component that you ARE modifying via `REPLACE_COMPONENT` or `UPDATE_COMPONENT_ATTR` (including `position_locked_refs`), use `"scope": "COMPONENT_POSITION"` — NEVER use `"SUBCIRCUIT"` or `"LOCKED_COMPONENT"` for that target component (those mark a component strictly immutable and will block the patch).
 - Reserve `"scope": "SUBCIRCUIT"` strictly for untouched surrounding parts listed in `protected_subcircuit_refs` (never put target signal nets in `locked_constraints`).

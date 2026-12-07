@@ -288,6 +288,8 @@ def render_diff_summary_html(
     before_topology: CircuitTopologyGraph | None = None,
     baseline_cache_hit: bool = False,
     strict_dfm: bool = False,
+    block_source: str | None = None,
+    safety_rules_triggered: Sequence[str] = (),
 ) -> str:
     """Render single-file, zero-CDN offline HTML visual diff report."""
     is_ok = status == "COMMITTED"
@@ -460,20 +462,39 @@ def render_diff_summary_html(
         heal_rows_html.append('<tr><td colspan="5" class="muted">尚未进入闭环补丁轮次（前置校验拦截/异常退出）</td></tr>')
 
     safety_banner_html = ""
+    source_chip = (
+        f'<span class="pill err">拦截来源: {_esc(block_source)}</span> '
+        if block_source
+        else ""
+    )
+    rules_chip = (
+        f'<span class="pill err">触发规则: {_esc(", ".join(safety_rules_triggered))}</span> '
+        if safety_rules_triggered
+        else ""
+    )
     if pre_safety and not pre_safety.passed:
         v_list = "".join(
             f"<li><code>[{_esc(v.rule_id)}]</code> {_esc(v.target)}: {_esc(v.message)}</li>"
             for v in pre_safety.violations
         )
-        safety_banner_html = f'<div class="alert-box"><b>&#128721; SafetyGate 阻断明细 (PRE_PATCH)</b><ul>{v_list}</ul></div>'
+        safety_banner_html = (
+            f'<div class="alert-box"><b>&#128721; 安全熔断拦截明细 (PRE_PATCH)</b> '
+            f'{source_chip}{rules_chip}<ul>{v_list}</ul></div>'
+        )
     elif post_safety and not post_safety.passed:
         v_list = "".join(
             f"<li><code>[{_esc(v.rule_id)}]</code> {_esc(v.target)}: {_esc(v.message)}</li>"
             for v in post_safety.violations
         )
-        safety_banner_html = f'<div class="alert-box"><b>&#128721; SafetyGate 阻断明细 (POST_PATCH)</b><ul>{v_list}</ul></div>'
+        safety_banner_html = (
+            f'<div class="alert-box"><b>&#128721; 安全熔断拦截明细 (POST_PATCH)</b> '
+            f'{source_chip}{rules_chip}<ul>{v_list}</ul></div>'
+        )
     elif error_message:
-        safety_banner_html = f'<div class="alert-box"><b>&#9888; 异常 / 终止原因</b><p>{_esc(error_message)}</p></div>'
+        safety_banner_html = (
+            f'<div class="alert-box"><b>&#9888; 异常 / 终止原因</b> '
+            f'{source_chip}{rules_chip}<p>{_esc(error_message)}</p></div>'
+        )
 
     net_xcheck_rows_html: list[str] = []
     for nr in (net_xcheck.get("rows") or [])[:20]:
@@ -566,7 +587,7 @@ def render_diff_summary_html(
     </div>
     <div class="instr"><b>变更指令：</b>{_esc(instruction.strip())}</div>
     <div class="hash-bar">
-      UTC={_esc(generated_at)} | 源工程 SHA-256={_esc(source_sha256)} (零篡改={_esc(source_intact)}) | 输出工程 SHA-256={_esc(output_sha256 or "N/A (已回滚)")}
+      UTC={_esc(generated_at)} | 源工程 SHA-256={_esc(source_sha256)} (零篡改={_esc(source_intact)}) | 输出工程 SHA-256={_esc(output_sha256 or "N/A (已阻断/回滚)")}
     </div>
   </header>
 

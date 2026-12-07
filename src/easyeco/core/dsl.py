@@ -271,8 +271,20 @@ class EcoPlan(BaseModel):
     plan_id: str = "eco-plan-1"
     summary: str = Field(min_length=1)
     risk_assessment: Literal["LOW", "MEDIUM", "HIGH"] = "LOW"
+    safety_refusal: bool = False
+    refusal_reason: str = ""
     locked_constraints: list[LockedConstraint] = Field(default_factory=list)
-    operations: list[EcoOperation] = Field(min_length=1)
+    operations: list[EcoOperation] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_operations_or_refusal(self) -> EcoPlan:
+        if self.safety_refusal:
+            if not self.refusal_reason.strip():
+                self.refusal_reason = self.summary.strip()
+            return self
+        if not self.operations:
+            raise ValueError("operations must contain at least 1 operation unless safety_refusal=true")
+        return self
 
     @classmethod
     def json_schema_for_prompt(cls) -> dict[str, Any]:
