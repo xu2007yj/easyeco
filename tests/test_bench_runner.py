@@ -380,3 +380,136 @@ def test_bench_cli_run_with_mocked_adapter_and_strict_pass(
     assert res.exit_code == 0, res.stdout
     assert "PASS" in res.stdout
     assert rep_md.is_file() and "case1_ldo_replace" in rep_md.read_text(encoding="utf-8")
+
+
+def test_bench_runner_single_wasu_key_routes_multiple_vendors_with_gateway_tag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "")
+
+    secret_xiaomi = "sk-xiaomi-direct-secret-001"
+    secret_wasu = "sk-wasu-gateway-secret-002"
+    monkeypatch.setenv("XIAOMI_API_KEY", secret_xiaomi)
+    monkeypatch.setenv("WASU_API_KEY", secret_wasu)
+    monkeypatch.setattr("easyeco.bench.runner.detect_git_state", lambda _r: ("cafebabe12345678", False, []))
+
+    configured = set(reg.configured_vendors(gateway="auto"))
+    assert "wasu" not in configured
+    for origin in ("xiaomi", "alibaba", "deepseek", "zhipu", "moonshot", "minimax", "bytedance"):
+        assert origin in configured
+
+    observed_urls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        req_json = json.loads(request.content.decode("utf-8"))
+        observed_urls.append((str(request.url), str(req_json.get("model", ""))))
+        return httpx.Response(
+            200,
+            json={
+                "model": f"{req_json.get('model', 'm')}-observed",
+                "choices": [{"message": {"content": _valid_case1_json()}}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
+            },
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    bench = BenchmarkRunner(repo_root=REPO_ROOT, registry=reg, adapter=adapter)
+    c1_spec = [s for s in get_default_bench_cases(REPO_ROOT) if s.case_id == "case1_ldo_replace"]
+    results_dir = tmp_path / "wasu_multi_results"
+
+    summaries = bench.run_all(
+        vendors=["xiaomi", "qwen", "alibaba", "deepseek"],  # qwen+alibaba must dedup to alibaba
+        gateway="auto",
+        results_dir=results_dir,
+        cases=c1_spec,
+        use_cli=False,
+        resume=False,
+    )
+
+    assert [s.vendor for s in summaries] == ["xiaomi", "alibaba", "deepseek"]
+    by_vendor = {s.vendor: s for s in summaries}
+    assert by_vendor["xiaomi"].gateway == "direct"
+    assert by_vendor["alibaba"].gateway == "wasu"
+    assert by_vendor["deepseek"].gateway == "wasu"
+    assert by_vendor["alibaba"].cases[0].gateway == "wasu"
+    assert any("token.wasu.cn" in url for url, _m in observed_urls)
+
+    for artifact in results_dir.rglob("*"):
+        if artifact.is_file():
+            raw = artifact.read_text(encoding="utf-8", errors="ignore")
+            assert secret_xiaomi not in raw
+            assert secret_wasu not in raw
+
+    md, report_path = generate_benchmark_report(results_dir, tmp_path / "WASU_BENCH.md")
+    assert report_path.is_file()
+    assert "模型原厂 (`vendor`)" in md
+    assert "接入通道 (`gateway`)" in md
+    assert "`xiaomi` | `direct`" in md
+    assert "`alibaba` | `wasu`" in md
+    assert "`deepseek` | `wasu`" in md
+
+
+def test_bench_report_dedup_same_vendor_across_direct_and_wasu_gateways(tmp_path: Path) -> None:
+    reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
+    rdir = tmp_path / "results"
+    s_direct = VendorBenchSummary(
+        vendor="deepseek",
+        gateway="direct",
+        requested_model="deepseek-chat",
+        model_versions_observed=["deepseek-chat-direct"],
+        git_commit_sha="1111aaaa2222bbbb",
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-07T09:00:00+00:00",
+        total_cases=1,
+        passed_cases=1,
+        all_passed=True,
+        cases=[],
+    )
+    s_wasu = VendorBenchSummary(
+        vendor="deepseek",
+        gateway="wasu",
+        requested_model="deepseek-v4.1-flash",
+        model_versions_observed=["deepseek-v4.1-flash"],
+        git_commit_sha="1111aaaa2222bbbb",
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-07T10:00:00+00:00",
+        total_cases=1,
+        passed_cases=1,
+        all_passed=True,
+        cases=[],
+    )
+    # Also simulate a misfiled gateway folder named `wasu` that must never inflate vendor counts
+    s_misfiled_gw = VendorBenchSummary(
+        vendor="wasu",
+        gateway="wasu",
+        requested_model="qwen3.8-flash",
+        model_versions_observed=["qwen3.8-flash"],
+        git_commit_sha="1111aaaa2222bbbb",
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-07T11:00:00+00:00",
+        total_cases=1,
+        passed_cases=1,
+        all_passed=True,
+        cases=[],
+    )
+    for folder, obj in [
+        ("deepseek_direct", s_direct),
+        ("deepseek_wasu", s_wasu),
+        ("wasu", s_misfiled_gw),
+    ]:
+        d = rdir / folder
+        d.mkdir(parents=True)
+        (d / "summary.json").write_text(obj.model_dump_json(indent=2), encoding="utf-8")
+
+    loaded = load_vendor_summaries(rdir, registry=reg)
+    assert len(loaded) == 1
+    assert loaded[0].vendor == "deepseek"
+
+    md = render_benchmark_report(loaded)
+    assert "同版本真实 CLI 闭环通过厂商数（按厂商去重）**：`1 / 1`" in md

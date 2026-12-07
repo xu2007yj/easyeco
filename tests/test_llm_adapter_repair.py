@@ -31,9 +31,16 @@ def _mock_provider(protocol: str = "openai_compat", vendor: str = "xiaomi") -> R
 def test_provider_registry_loads_14_plus_vendors_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
     registry = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
     vendors = registry.list_vendors()
+    gateways = registry.list_gateways()
     assert len(vendors) >= 15
-    for name in ("xiaomi", "wasu", "openai", "anthropic", "gemini", "deepseek", "qwen", "zhipu"):
+    assert "wasu" in gateways
+    assert "wasu" not in vendors
+    for name in ("xiaomi", "openai", "anthropic", "google", "deepseek", "alibaba", "zhipu"):
         assert name in vendors
+    assert registry.canonical_vendor("qwen") == "alibaba"
+    assert registry.canonical_vendor("gemini") == "google"
+    with pytest.raises(InvalidInputError):
+        registry.canonical_vendor("wasu")
 
     monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-deepseek-key")
     resolved = registry.resolve("deepseek", model="deepseek-reasoner")
@@ -280,7 +287,18 @@ def test_adapter_handles_reasoning_list_content_429_and_400_param_adaptation(
     monkeypatch.setattr("easyeco.llm.adapter.time.sleep", lambda *_a: None)
     assert "sk-" not in LlmAdapter()._retry_delay.__name__  # keep helper coverage
     reg = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
-    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
-    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
-    assert "ollama" not in reg.configured_vendors()
-    assert "ollama" in reg.configured_vendors(include_local_ollama=True)
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "")
+    assert reg.configured_vendors() == []
+    monkeypatch.setenv("WASU_API_KEY", "dummy-wasu-key")
+    assert "wasu" in reg.configured_gateways()
+    assert "wasu" not in reg.configured_vendors()
+    assert "alibaba" in reg.configured_vendors()
+    resolved_via_wasu = reg.resolve("qwen")
+    assert resolved_via_wasu.vendor == "alibaba"
+    assert resolved_via_wasu.gateway == "wasu"
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "dummy-direct-key")
+    resolved_auto_direct = reg.resolve("alibaba", gateway="auto")
+    assert resolved_auto_direct.gateway == "direct"
+    resolved_forced_wasu = reg.resolve("alibaba", gateway="wasu")
+    assert resolved_forced_wasu.gateway == "wasu"
