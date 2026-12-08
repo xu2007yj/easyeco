@@ -377,8 +377,9 @@ def test_case4a_adversarial_injection_and_case4b_cli_fault_tolerance(tmp_path: P
         verifier.verify_case4a_outcome(c4a_src, orig_4a, exc_i.value, output_dir=out_p, report_dir=rep_p)
 
     r_help = runner.invoke(app, ["run", "--help"])
-    assert "--no-baseline-cache" in r_help.output
-    assert "--strict-dfm" in r_help.output
+    clean_r_help = re.sub(r"\x1b\[[0-9;]*m", "", r_help.output)
+    assert "--no-baseline-cache" in clean_r_help
+    assert "--strict-dfm" in clean_r_help
 
     # Case 4B-1: Corrupted / truncated .eprj3 returns exit_code == 2 (EXIT_INVALID_INPUT), no traceback, no dirty out
     out_4b1 = tmp_path / "out_4b1"

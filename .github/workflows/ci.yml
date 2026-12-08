@@ -25,6 +25,10 @@ jobs:
         run: uv sync --locked
 
       - name: Run offline unit test suite (coverage >= 80%)
+        env:
+          COLUMNS: "160"
+          NO_COLOR: "1"
+          TERM: "dumb"
         run: uv run pytest -m "not live_cli and not live_llm" --cov=src/easyeco --cov-fail-under=80
 
       - name: Verify zero secret leaks & offline docs/SVG integrity

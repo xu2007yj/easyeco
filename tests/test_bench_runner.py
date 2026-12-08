@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -344,7 +345,8 @@ def test_bench_report_dedup_single_vendor_and_cli_modes(tmp_path: Path) -> None:
     # Check bench run --help & live CLI mock invocation cleanly
     help_res = runner.invoke(app, ["bench", "run", "--help"])
     assert help_res.exit_code == 0
-    assert "--require-clean-git" in help_res.stdout
+    clean_help = re.sub(r"\x1b\[[0-9;]*m", "", help_res.stdout)
+    assert "--require-clean-git" in clean_help
 
     sha, _dirty, _lines = detect_git_state(REPO_ROOT)
     assert len(sha) >= 7
