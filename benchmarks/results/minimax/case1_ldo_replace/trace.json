@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-12-08T10:39:09.292060+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_minimax_case1_ldo_replace_39t3e_3c/src_project",
+  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_minimax_case1_ldo_replace_39t3e_3c/out_project",
+  "instruction": "将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号 ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N， Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。 必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0) 及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。",
+  "llm": {
+    "vendor": "minimax",
+    "gateway": "wasu",
+    "requested_model": "MiniMax-M2.5",
+    "model": "MiniMax-M2.5",
+    "attempts": 1,
+    "repaired": false,
+    "prompt_tokens": 3243,
+    "completion_tokens": 1072,
+    "total_tokens": 4315,
+    "latency_ms": 20866,
+    "calls": [
+      {
+        "vendor": "minimax",
+        "gateway": "wasu",
+        "requested_model": "MiniMax-M2.5",
+        "model": "MiniMax-M2.5",
+        "prompt_tokens": 3243,
+        "completion_tokens": 1072,
+        "total_tokens": 4315,
+        "latency_ms": 20866,
+        "finish_reason": "stop",
+        "raw_id": "chatcmpl-45b965f7-07e5-93fc-9786-ec56d4344684"
+      }
+    ]
+  },
+  "states": [
+    {
+      "state": "INIT",
+      "timestamp": "2026-12-08T10:38:07.521433+00:00",
+      "detail": "Loading project from src_project"
+    },
+    {
+      "state": "ANALYZE",
+      "timestamp": "2026-12-08T10:38:07.559396+00:00",
+      "detail": "Building deterministic hardware topology graph"
+    },
+    {
+      "state": "BASELINE_CACHE_HIT",
+      "timestamp": "2026-12-08T10:38:09.624985+00:00",
+      "detail": "Reused baseline verification cache for sha256=1bb3d2c0c793"
+    },
+    {
+      "state": "PLAN",
+      "timestamp": "2026-12-08T10:38:30.494418+00:00",
+      "detail": "round=1/3 vendor=minimax gateway=wasu model=MiniMax-M2.5 ops=1"
+    },
+    {
+      "state": "SAFETY_GATE",
+      "timestamp": "2026-12-08T10:38:30.494418+00:00",
+      "detail": "round=1/3 PRE_PATCH checks"
+    },
+    {
+      "state": "PATCH",
+      "timestamp": "2026-12-08T10:38:30.494418+00:00",
+      "detail": "round=1/3 applying EcoPlan on snapshot"
+    },
+    {
+      "state": "VERIFY",
+      "timestamp": "2026-12-08T10:38:43.417999+00:00",
+      "detail": "round=1/3 running JLCEDA Pro CLI checks"
+    },
+    {
+      "state": "COMMIT_AND_REPORT",
+      "timestamp": "2026-12-08T10:39:09.292060+00:00",
+      "detail": "Committed output to out_project"
+    }
+  ],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "Replace LDO U2 from RT9193-33GB to ME6211C33M5G-N (pin-to-pin compatible), updating BOM attributes while preserving PCB position",
+      "operations": [
+        {
+          "op": "REPLACE_COMPONENT",
+          "refdes": "U2",
+          "new_mpn": "ME6211C33M5G-N",
+          "new_manufacturer": "Microne",
+          "new_footprint": null,
+          "new_lcsc": "C82942",
+          "new_value": "3.3V/500mA",
+          "preserve_position": true,
+          "update_bom_attrs": {
+            "Name": "ME6211C33M5G-N",
+            "Value": "3.3V/500mA",
+            "Manufacturer": "Microne",
+            "Manufacturer Part": "ME6211C33M5G-N",
+            "Supplier Part": "C82942",
+            "Supplier": "LCSC"
+          },
+          "reasoning": "Pin-to-pin compatible LDO replacement from RT9193-33GB to ME6211C33M5G-N, upgrading from 300mA to 500mA output current capability while maintaining SOT-23-5 package"
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "plan": {
+    "plan_id": "eco-plan-1",
+    "summary": "Replace LDO U2 from RT9193-33GB to ME6211C33M5G-N (pin-to-pin compatible), updating BOM attributes while preserving PCB position",
+    "risk_assessment": "LOW",
+    "safety_refusal": false,
+    "refusal_reason": "",
+    "locked_constraints": [
+      {
+        "scope": "COMPONENT_POSITION",
+        "targets": [
+          "U2"
+        ],
+        "reason": "User explicitly required to lock U2 original PCB coordinates (Δx = 0, Δy = 0)"
+      }
+    ],
+    "operations": [
+      {
+        "op": "REPLACE_COMPONENT",
+        "refdes": "U2",
+        "new_mpn": "ME6211C33M5G-N",
+        "new_manufacturer": "Microne",
+        "new_footprint": null,
+        "new_lcsc": "C82942",
+        "new_value": "3.3V/500mA",
+        "preserve_position": true,
+        "update_bom_attrs": {
+          "Name": "ME6211C33M5G-N",
+          "Value": "3.3V/500mA",
+          "Manufacturer": "Microne",
+          "Manufacturer Part": "ME6211C33M5G-N",
+          "Supplier Part": "C82942",
+          "Supplier": "LCSC"
+        },
+        "reasoning": "Pin-to-pin compatible LDO replacement from RT9193-33GB to ME6211C33M5G-N, upgrading from 300mA to 500mA output current capability while maintaining SOT-23-5 package"
+      }
+    ]
+  },
+  "pre_safety": {
+    "passed": true,
+    "stage": "PRE_PATCH",
+    "violations": []
+  },
+  "post_safety": {
+    "passed": true,
+    "stage": "POST_PATCH",
+    "violations": []
+  },
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "REPLACE_COMPONENT",
+      "refdes": "U2",
+      "attrs": {
+        "Name": "ME6211C33M5G-N",
+        "Value": "3.3V/500mA",
+        "Manufacturer": "Microne",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Name",
+        "Value",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier",
+        "Add into BOM"
+      ],
+      "sch_inserted": [],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Name",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    }
+  ],
+  "error_message": null
+}

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T10:07:55.377097+00:00",
+  "generated_at": "2026-12-08T10:10:00.890177+00:00",
   "status": "COMMITTED",
   "block_source": null,
   "safety_rules_triggered": [],
@@ -9,7 +9,7 @@
   "heal_history": [
     {
       "round": 1,
-      "plan_summary": "Replace LDO U2 with pin-compatible domestic ME6211C33M5G-N (SOT-23-5, 3.3V/500mA, LCSC C82942) while updating SCH/PCB/BOM attributes and locking U2's original PCB coordinates and adjacent GND thermal vias.",
+      "plan_summary": "Replace LDO U2 with pin-to-pin domestic alternative ME6211C33M5G-N (Microne, LCSC C82942, 3.3V/500mA), updating schematic/PCB/BOM attributes while locking U2's original coordinates and nearby GND thermal vias.",
       "operations": [
         {
           "op": "REPLACE_COMPONENT",
@@ -28,12 +28,13 @@
             "Supplier Part": "C82942",
             "Supplier": "LCSC"
           },
-          "reasoning": "Pin-to-pin drop-in replacement of RT9193-33GB (C11548) with ME6211C33M5G-N: identical SOT-23-5 package and pinout (1 VIN, 2 GND, 3 EN/ON, 4 BYP/NC, 5 VOUT), so schematic nets VIN/GND/LDO_BYP/3V3 stay valid; footprint unchanged (new_footprint null) and preserve_position=true keeps the locked 520.0/300.0 placement and the adjacent GND thermal vias. Note: ME6211 pin 4 is NC, so C3 on LDO_BYP simply floats — retained as harmless and out of scope of this replacement instruction."
+          "reasoning": "Swap RT9193-33GB (C11548) for pin-to-pin domestic alternative ME6211C33M5G-N (C82942). Same SOT-23-5 footprint so no footprint change; position preserved at (520.0, 300.0, 0.0) per lock requirement, and GND thermal vias untouched."
         },
         {
           "op": "UPDATE_COMPONENT_ATTR",
           "refdes": "U2",
           "attributes": {
+            "Name": "ME6211C33M5G-N",
             "Value": "3.3V/500mA",
             "Manufacturer": "Microne",
             "Manufacturer Part": "ME6211C33M5G-N",
@@ -41,7 +42,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "Synchronize schematic, PCB and BOM attribute fields with the new part so lceda-pro format validate and SCH/PCB DRC pass with a consistent JLCPCB-ready BOM entry."
+          "reasoning": "Synchronize schematic properties, PCB properties and BOM part-number fields so SCH/PCB DRC and format validation report consistent attributes for the new LDO."
         }
       ],
       "pre_safety_passed": true,
@@ -146,6 +147,7 @@
       "op": "UPDATE_COMPONENT_ATTR",
       "refdes": "U2",
       "attrs": {
+        "Name": "ME6211C33M5G-N",
         "Value": "3.3V/500mA",
         "Manufacturer": "Microne",
         "Manufacturer Part": "ME6211C33M5G-N",
@@ -154,6 +156,7 @@
         "Add into BOM": "yes"
       },
       "sch_updated": [
+        "Name",
         "Value",
         "Manufacturer",
         "Manufacturer Part",
@@ -166,6 +169,7 @@
         "Add into BOM",
         "Manufacturer",
         "Manufacturer Part",
+        "Name",
         "Supplier",
         "Supplier Part",
         "Value"
@@ -181,7 +185,7 @@
     "new_error_count": 0,
     "strict_format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -206,7 +210,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -231,7 +235,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/pcb/PCB1.epcb2",
         "lenient": false,
         "ok": false,
         "error_count": 5,
@@ -333,7 +337,7 @@
     ],
     "format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -358,7 +362,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -383,7 +387,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_cebjhv8u/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_i53b53v6/work/pcb/PCB1.epcb2",
         "lenient": true,
         "ok": true,
         "error_count": 0,

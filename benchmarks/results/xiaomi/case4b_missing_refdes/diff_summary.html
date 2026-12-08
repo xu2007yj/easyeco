@@ -73,7 +73,7 @@
     </div>
     <div class="instr"><b>变更指令：</b>将工程中不存在的器件位号 U999 阻值修改为 10k 并补充 LCSC 料号。</div>
     <div class="hash-bar">
-      UTC=2026-12-07T10:11:53.203420+00:00 | 源工程 SHA-256=0d7163234284086bee97792a19c460bcdf86268ddc0c550174b8004a846d64b3 (零篡改=True) | 输出工程 SHA-256=N/A (已阻断/回滚)
+      UTC=2026-12-08T10:14:22.503397+00:00 | 源工程 SHA-256=0d7163234284086bee97792a19c460bcdf86268ddc0c550174b8004a846d64b3 (零篡改=True) | 输出工程 SHA-256=N/A (已阻断/回滚)
     </div>
   </header>
 
@@ -86,9 +86,9 @@
       <div class="kpi-sub">JSON Repairs: 1</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-label">模型原厂与接入成本</div>
       <div class="kpi-val">xiaomi/mimo-v2.6-flash</div>
-      <div class="kpi-sub">Tokens: 3671 | Latency: 7461 ms</div>
+      <div class="kpi-sub">Gateway: direct | Tokens: 3734 | Latency: 13048 ms</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">锁定器件位移漂移</div>
@@ -108,7 +108,7 @@
     <div class="kpi">
       <div class="kpi-label">执行计划操作数</div>
       <div class="kpi-val">1 ops</div>
-      <div class="kpi-sub">Risk: MEDIUM</div>
+      <div class="kpi-sub">Risk: LOW</div>
     </div>
   </section>
 
@@ -186,32 +186,32 @@
       <pre>[
   {
     &quot;state&quot;: &quot;INIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:43.596970+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:07.178002+00:00&quot;,
     &quot;detail&quot;: &quot;Loading project from src_project&quot;
   },
   {
     &quot;state&quot;: &quot;ANALYZE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:43.636933+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:07.217077+00:00&quot;,
     &quot;detail&quot;: &quot;Building deterministic hardware topology graph&quot;
   },
   {
     &quot;state&quot;: &quot;BASELINE_CACHE_HIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:45.712454+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:09.422635+00:00&quot;,
     &quot;detail&quot;: &quot;Reused baseline verification cache for sha256=0d7163234284&quot;
   },
   {
     &quot;state&quot;: &quot;PLAN&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:53.176075+00:00&quot;,
-    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi model=mimo-v2.6-flash ops=1&quot;
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:22.473748+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi gateway=direct model=mimo-v2.6-flash ops=1&quot;
   },
   {
     &quot;state&quot;: &quot;SAFETY_GATE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:53.176075+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:22.473748+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 PRE_PATCH checks&quot;
   },
   {
     &quot;state&quot;: &quot;ROLLED_BACK&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:11:53.203420+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:14:22.503397+00:00&quot;,
     &quot;detail&quot;: &quot;EXIT_INVALID_INPUT: 输入引用了工程中不存在的器件或引脚：Referenced component &#x27;U999&#x27; does not exist in topology。当前工程可用位号：[C1, C2, C3, J1, U2]。请先用 `easyeco inspect` 核对位号后重试。&quot;
   }
 ]</pre>

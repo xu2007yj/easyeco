@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T10:09:59.867036+00:00",
+  "generated_at": "2026-12-08T10:12:19.554407+00:00",
   "status": "COMMITTED",
   "block_source": null,
   "safety_rules_triggered": [],
@@ -9,64 +9,46 @@
   "heal_history": [
     {
       "round": 1,
-      "plan_summary": "Default-mode DFM cleanup: normalize R1 to 4.7k, C2 to 100nF, and R2 to 10k with complete JLCPCB BOM attributes while preserving all footprints and locking J1/U1 positions.",
+      "plan_summary": "Default-mode normalization: R1 4.85k -> 4.7k (C23162), C2 99nF -> 100nF (C1525), R2 10.3k -> 10k kept in R0201 (C106225), with complete JLCPCB BOM attributes and no new parts or footprint changes.",
       "operations": [
         {
-          "op": "REPLACE_COMPONENT",
+          "op": "UPDATE_COMPONENT_ATTR",
           "refdes": "R1",
-          "new_mpn": "0603WAF4701T5E",
-          "new_manufacturer": "UNI-ROYAL",
-          "new_footprint": null,
-          "new_lcsc": "C23162",
-          "new_value": "4.7k",
-          "preserve_position": true,
-          "update_bom_attrs": {
-            "Name": "0603WAF4701T5E",
+          "attributes": {
             "Value": "4.7k",
             "Manufacturer": "UNI-ROYAL",
             "Manufacturer Part": "0603WAF4701T5E",
             "Supplier Part": "C23162",
-            "Supplier": "LCSC"
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
           },
-          "reasoning": "R1 nominal 4.85k is a non-standard value missing part numbers; normalize to E24 standard 4.7k with UNI-ROYAL 0603WAF4701T5E / C23162, keeping the existing R0603 footprint and position in default mode"
+          "reasoning": "Non-standard 4.85k has no supplier part; normalize to E24 4.7k with verified UNI-ROYAL 0603 part C23162, keeping existing R0603 footprint."
         },
         {
-          "op": "REPLACE_COMPONENT",
+          "op": "UPDATE_COMPONENT_ATTR",
           "refdes": "C2",
-          "new_mpn": "CL05B104KO5NNNC",
-          "new_manufacturer": "Samsung",
-          "new_footprint": null,
-          "new_lcsc": "C1525",
-          "new_value": "100nF",
-          "preserve_position": true,
-          "update_bom_attrs": {
-            "Name": "CL05B104KO5NNNC",
+          "attributes": {
             "Value": "100nF",
             "Manufacturer": "Samsung",
             "Manufacturer Part": "CL05B104KO5NNNC",
             "Supplier Part": "C1525",
-            "Supplier": "LCSC"
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
           },
-          "reasoning": "C2 nominal 99nF is non-standard and lacks part numbers; normalize to 100nF with Samsung CL05B104KO5NNNC / C1525 (correct C0402 100nF part), keeping the existing C0402 footprint and position"
+          "reasoning": "Non-standard 99nF has no supplier part; normalize to 100nF using verified Samsung C0402 part C1525, keeping existing C0402 footprint."
         },
         {
-          "op": "REPLACE_COMPONENT",
+          "op": "UPDATE_COMPONENT_ATTR",
           "refdes": "R2",
-          "new_mpn": "RC0201FR-0710KL",
-          "new_manufacturer": "YAGEO",
-          "new_footprint": null,
-          "new_lcsc": "C106225",
-          "new_value": "10k",
-          "preserve_position": true,
-          "update_bom_attrs": {
-            "Name": "RC0201FR-0710KL",
+          "attributes": {
             "Value": "10k",
             "Manufacturer": "YAGEO",
             "Manufacturer Part": "RC0201FR-0710KL",
             "Supplier Part": "C106225",
-            "Supplier": "LCSC"
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
           },
-          "reasoning": "R2 nominal 10.3k is non-standard and lacks part numbers; normalize to E24 10k with YAGEO RC0201FR-0710KL / C106225. Since strict_dfm=false, the existing R0201 footprint is preserved (no upgrade to R0603) and no extra parts are added"
+          "reasoning": "Default mode (strict_dfm=false): normalize 10.3k to E24 10k and fill BOM fields with verified YAGEO R0201 part C106225, preserving the original R0201 footprint and PCB position."
         }
       ],
       "pre_safety_passed": true,
@@ -77,7 +59,7 @@
     }
   ],
   "source_sha256": "bd27fc24df400ac993ec5389a18503ca250c98bec62a0a4d0f763965d3df0bd3",
-  "output_sha256": "8f974a4be5d9f8979c12b77f9e4c6dcd962d56606186efc40057cbb08c07fb32",
+  "output_sha256": "46ac04f8cb32fd401bd649994d2a7b7bf1aac8aec0e8264c009390431cf71196",
   "source_intact": true,
   "component_diffs": {
     "C2": {
@@ -201,10 +183,9 @@
   "operations_applied": [
     {
       "index": 0,
-      "op": "REPLACE_COMPONENT",
+      "op": "UPDATE_COMPONENT_ATTR",
       "refdes": "R1",
       "attrs": {
-        "Name": "0603WAF4701T5E",
         "Value": "4.7k",
         "Manufacturer": "UNI-ROYAL",
         "Manufacturer Part": "0603WAF4701T5E",
@@ -213,7 +194,6 @@
         "Add into BOM": "yes"
       },
       "sch_updated": [
-        "Name",
         "Value",
         "Add into BOM"
       ],
@@ -227,7 +207,6 @@
         "Add into BOM",
         "Manufacturer",
         "Manufacturer Part",
-        "Name",
         "Supplier",
         "Supplier Part",
         "Value"
@@ -236,10 +215,9 @@
     },
     {
       "index": 1,
-      "op": "REPLACE_COMPONENT",
+      "op": "UPDATE_COMPONENT_ATTR",
       "refdes": "C2",
       "attrs": {
-        "Name": "CL05B104KO5NNNC",
         "Value": "100nF",
         "Manufacturer": "Samsung",
         "Manufacturer Part": "CL05B104KO5NNNC",
@@ -248,7 +226,6 @@
         "Add into BOM": "yes"
       },
       "sch_updated": [
-        "Name",
         "Value",
         "Add into BOM"
       ],
@@ -262,7 +239,6 @@
         "Add into BOM",
         "Manufacturer",
         "Manufacturer Part",
-        "Name",
         "Supplier",
         "Supplier Part",
         "Value"
@@ -271,10 +247,9 @@
     },
     {
       "index": 2,
-      "op": "REPLACE_COMPONENT",
+      "op": "UPDATE_COMPONENT_ATTR",
       "refdes": "R2",
       "attrs": {
-        "Name": "RC0201FR-0710KL",
         "Value": "10k",
         "Manufacturer": "YAGEO",
         "Manufacturer Part": "RC0201FR-0710KL",
@@ -283,7 +258,6 @@
         "Add into BOM": "yes"
       },
       "sch_updated": [
-        "Name",
         "Value",
         "Add into BOM"
       ],
@@ -297,7 +271,6 @@
         "Add into BOM",
         "Manufacturer",
         "Manufacturer Part",
-        "Name",
         "Supplier",
         "Supplier Part",
         "Value"
@@ -313,7 +286,7 @@
     "new_error_count": 0,
     "strict_format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -338,7 +311,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -372,7 +345,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/pcb/PCB1.epcb2",
         "lenient": false,
         "ok": false,
         "error_count": 5,
@@ -474,7 +447,7 @@
     ],
     "format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -499,7 +472,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -533,7 +506,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_3mq7cmwy/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_ax4xcnez/work/pcb/PCB1.epcb2",
         "lenient": true,
         "ok": true,
         "error_count": 0,
@@ -881,7 +854,7 @@
       {
         "No.": "2",
         "Quantity": "1",
-        "Comment": "CL05B104KO5NNNC",
+        "Comment": "CAP_99nF_0402",
         "Designator": "C2",
         "Footprint": "C0402",
         "Value": "100nF",
@@ -905,7 +878,7 @@
       {
         "No.": "4",
         "Quantity": "1",
-        "Comment": "0603WAF4701T5E",
+        "Comment": "RES_4.85k",
         "Designator": "R1",
         "Footprint": "R0603",
         "Value": "4.7k",
@@ -917,7 +890,7 @@
       {
         "No.": "5",
         "Quantity": "1",
-        "Comment": "RC0201FR-0710KL",
+        "Comment": "RES_10.3k_0201",
         "Designator": "R2",
         "Footprint": "R0201",
         "Value": "10k",
@@ -955,7 +928,7 @@
       {
         "No.": "2",
         "Quantity": "1",
-        "Comment": "CL05B104KO5NNNC",
+        "Comment": "CAP_99nF_0402",
         "Designator": "C2",
         "Footprint": "C0402",
         "Value": "100nF",
@@ -979,7 +952,7 @@
       {
         "No.": "4",
         "Quantity": "1",
-        "Comment": "0603WAF4701T5E",
+        "Comment": "RES_4.85k",
         "Designator": "R1",
         "Footprint": "R0603",
         "Value": "4.7k",
@@ -991,7 +964,7 @@
       {
         "No.": "5",
         "Quantity": "1",
-        "Comment": "RC0201FR-0710KL",
+        "Comment": "RES_10.3k_0201",
         "Designator": "R2",
         "Footprint": "R0201",
         "Value": "10k",

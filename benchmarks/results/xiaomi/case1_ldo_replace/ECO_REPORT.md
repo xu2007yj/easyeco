@@ -1,6 +1,6 @@
 # EasyECO 工程变更报告 (COMMITTED)
 
-- **生成时间 (UTC)**：`2026-12-07T10:07:55.377097+00:00`
+- **生成时间 (UTC)**：`2026-12-08T10:10:00.890177+00:00`
 - **运行模式**：`strict_dfm=False` | `baseline_cache_hit=True` | `heal_rounds=1`
 - **变更指令**：将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号 ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N， Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。 必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0) 及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。
 - **源工程 SHA-256**：`1bb3d2c0c793d4507174346585d67afb05d88d534eb560d79ed269085895bb05` (源目录零篡改校验: `True`)
@@ -8,20 +8,21 @@
 
 ## 一、模型规划遥测 (LLM Telemetry)
 
-- **Vendor**：`xiaomi`
+- **模型原厂 (Vendor)**：`xiaomi`
+- **接入通道 (Gateway)**：`direct`
 - **API 返回模型版本**：`mimo-v2.6-flash`
 - **JSON 修复轮次**：attempts=`1`, repaired=`False`
-- **Token 统计**：prompt=`3503`, completion=`1408`, total=`4911`, latency=`46160 ms`
+- **Token 统计**：prompt=`3503`, completion=`972`, total=`4475`, latency=`27417 ms`
 
 ## 二、ECO 变更计划与执行明细
 
-- **Plan Summary**：Replace LDO U2 with pin-compatible domestic ME6211C33M5G-N (SOT-23-5, 3.3V/500mA, LCSC C82942) while updating SCH/PCB/BOM attributes and locking U2's original PCB coordinates and adjacent GND thermal vias.
+- **Plan Summary**：Replace LDO U2 with pin-to-pin domestic alternative ME6211C33M5G-N (Microne, LCSC C82942, 3.3V/500mA), updating schematic/PCB/BOM attributes while locking U2's original coordinates and nearby GND thermal vias.
 - **Risk Assessment**：`LOW`
 
 | # | 操作类型 (Op) | 目标位号 | 核心参数摘要 |
 | :--- | :--- | :--- | :--- |
 | 1 | `REPLACE_COMPONENT` | `U2` | `{"attrs": {"Name": "ME6211C33M5G-N", "Value": "3.3V/500mA", "Manufacturer": "Microne", "Manufacturer Part": "ME6211C33M5G-N", "Supplier Part": "C82942", "Supplier": "LCSC", "Add into BOM": "yes"}, "sch_updated": ["Name", "Value", "Manufacturer", "Manufacturer Part", "Supplier Part", "Supplier", "Add into BOM"], "sch_inserted": [], "pcb_updated": ["Add into BOM", "Manufacturer", "Manufacturer Part", "Name", "Supplier", "Supplier Part", "Value"], "footprint_swapped": false}` |
-| 2 | `UPDATE_COMPONENT_ATTR` | `U2` | `{"attrs": {"Value": "3.3V/500mA", "Manufacturer": "Microne", "Manufacturer Part": "ME6211C33M5G-N", "Supplier Part": "C82942", "Supplier": "LCSC", "Add into BOM": "yes"}, "sch_updated": ["Value", "Manufacturer", "Manufacturer Part", "Supplier Part", "Supplier", "Add into BOM"], "sch_inserted": [], "pcb_updated": ["Add into BOM", "Manufacturer", "Manufacturer Part", "Supplier", "Supplier Part", "Value"], "footprint_swapped": false}` |
+| 2 | `UPDATE_COMPONENT_ATTR` | `U2` | `{"attrs": {"Name": "ME6211C33M5G-N", "Value": "3.3V/500mA", "Manufacturer": "Microne", "Manufacturer Part": "ME6211C33M5G-N", "Supplier Part": "C82942", "Supplier": "LCSC", "Add into BOM": "yes"}, "sch_updated": ["Name", "Value", "Manufacturer", "Manufacturer Part", "Supplier Part", "Supplier", "Add into BOM"], "sch_inserted": [], "pcb_updated": ["Add into BOM", "Manufacturer", "Manufacturer Part", "Name", "Supplier", "Supplier Part", "Value"], "footprint_swapped": false}` |
 
 ## 三、安全门禁、网络拓扑 Diff 与约束不变性校验
 

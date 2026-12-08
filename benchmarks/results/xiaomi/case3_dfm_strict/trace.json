@@ -1,74 +1,76 @@
 {
-  "generated_at": "2026-12-07T10:11:29.964994+00:00",
+  "generated_at": "2026-12-08T10:13:51.606057+00:00",
   "status": "COMMITTED",
   "block_source": null,
   "safety_rules_triggered": [],
-  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_strict_231ctb27/src_project",
-  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_strict_231ctb27/out_project",
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_strict_l3dthi5g/src_project",
+  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_strict_l3dthi5g/out_project",
   "instruction": "排查并修复工程中 R1 (当前非标阻值 4.85k 缺料号 -> 规范化为 E24 标准 4.7k UNI-ROYAL 0603WAF4701T5E / C23162)、 C2 (当前非标容值 99nF 缺料号 -> 规范化为 100nF Samsung CL05B104KO5NNNC / C1525) 以及 R2 (当前值 10.3k 缺料号 -> 规范化为 10k) 的标称值与缺失 BOM/LCSC 属性。 严格遵守 constraints.strict_dfm 模式规则： 当 strict_dfm=false (默认模式) 时，保留 R2 原有 R0201 封装并仅补齐属性与 E24 标称值 (如 YAGEO RC0201FR-0710KL / C106225)，不得新增额外器件； 当 strict_dfm=true (--strict-dfm 严格模式) 时，除修复上述属性外，必须使用 REPLACE_COMPONENT 将 R2 从难贴装的 R0201 升级为工程内已有的 R0603 封装 (UNI-ROYAL 0603WAF1002T5E / C25804)，并在 U1 的 3V3 与 GND 网络间通过 ADD_PASSIVE_ON_NET 新增一颗 C0603 100nF 去耦滤波电容 C3 (YAGEO CC0603KRX7R9BB104 / C14663，严禁误用 10uF 的 C19702)。 锁定连接器 J1 与主稳压器 U1 坐标及既有引脚连接关系不动。",
   "llm": {
     "vendor": "xiaomi",
+    "gateway": "direct",
     "requested_model": "mimo-v2.6-flash",
     "model": "mimo-v2.6-flash",
     "attempts": 1,
     "repaired": false,
     "prompt_tokens": 4058,
-    "completion_tokens": 1393,
-    "total_tokens": 5451,
-    "latency_ms": 38933,
+    "completion_tokens": 1474,
+    "total_tokens": 5532,
+    "latency_ms": 37763,
     "calls": [
       {
         "vendor": "xiaomi",
+        "gateway": "direct",
         "requested_model": "mimo-v2.6-flash",
         "model": "mimo-v2.6-flash",
         "prompt_tokens": 4058,
-        "completion_tokens": 1393,
-        "total_tokens": 5451,
-        "latency_ms": 38933,
+        "completion_tokens": 1474,
+        "total_tokens": 5532,
+        "latency_ms": 37763,
         "finish_reason": "stop",
-        "raw_id": "982e5348-a9b2-40bf-ac03-ef0ab1f82fba_2tvncog6jnuaw1e4n4_c55c6154ed3244bb8d02e5fe860ab0fe"
+        "raw_id": "b750d33d-7948-41e6-956d-9c5ad7fb8f4b_2u53ztg6n8i87fev40_a8633706d27544dbb6804869ccc95729"
       }
     ]
   },
   "states": [
     {
       "state": "INIT",
-      "timestamp": "2026-12-07T10:09:59.940703+00:00",
+      "timestamp": "2026-12-08T10:12:19.634190+00:00",
       "detail": "Loading project from src_project"
     },
     {
       "state": "ANALYZE",
-      "timestamp": "2026-12-07T10:09:59.979607+00:00",
+      "timestamp": "2026-12-08T10:12:19.676994+00:00",
       "detail": "Building deterministic hardware topology graph"
     },
     {
       "state": "BASELINE_CACHE_HIT",
-      "timestamp": "2026-12-07T10:10:02.136639+00:00",
+      "timestamp": "2026-12-08T10:12:21.900203+00:00",
       "detail": "Reused baseline verification cache for sha256=bd27fc24df40"
     },
     {
       "state": "PLAN",
-      "timestamp": "2026-12-07T10:10:41.072559+00:00",
-      "detail": "round=1/3 vendor=xiaomi model=mimo-v2.6-flash ops=4"
+      "timestamp": "2026-12-08T10:12:59.664247+00:00",
+      "detail": "round=1/3 vendor=xiaomi gateway=direct model=mimo-v2.6-flash ops=4"
     },
     {
       "state": "SAFETY_GATE",
-      "timestamp": "2026-12-07T10:10:41.072559+00:00",
+      "timestamp": "2026-12-08T10:12:59.664247+00:00",
       "detail": "round=1/3 PRE_PATCH checks"
     },
     {
       "state": "PATCH",
-      "timestamp": "2026-12-07T10:10:41.072559+00:00",
+      "timestamp": "2026-12-08T10:12:59.664247+00:00",
       "detail": "round=1/3 applying EcoPlan on snapshot"
     },
     {
       "state": "VERIFY",
-      "timestamp": "2026-12-07T10:11:03.891196+00:00",
+      "timestamp": "2026-12-08T10:13:23.995678+00:00",
       "detail": "round=1/3 running JLCEDA Pro CLI checks"
     },
     {
       "state": "COMMIT_AND_REPORT",
-      "timestamp": "2026-12-07T10:11:29.964994+00:00",
+      "timestamp": "2026-12-08T10:13:51.606057+00:00",
       "detail": "Committed output to out_project"
     }
   ],
@@ -78,7 +80,7 @@
   "heal_history": [
     {
       "round": 1,
-      "plan_summary": "Strict-DFM cleanup of uart_dfm_case3: normalize R1 to 4.7k, C2 to 100nF, upgrade R2 from R0203 to R0603 10k with full JLCPCB BOM attributes, and add a 100nF C0603 decoupling cap C3 between U1's 3V3 and GND while keeping J1/U1 positions locked.",
+      "plan_summary": "Strict-DFM cleanup: normalize R1 to 4.7k (C23162), C2 to 100nF (C1525), upgrade R2 from R0203 0201 to R0603 10k (C25804), add 100nF C0603 decoupling cap C3 (C14663) on U1's 3V3/GND rails, and lock J1/U1 positions and pin nets.",
       "operations": [
         {
           "op": "REPLACE_COMPONENT",
@@ -98,7 +100,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 4.85k is non-E24 and missing part number; normalize to E24 4.7k UNI-ROYAL 0603WAF4701T5E / C23162, keeping existing R0603 footprint and position"
+          "reasoning": "Non-standard 4.85k is not an E24 preferred value and lacks a part number; normalize to E24 4.7k with verified LCSC C23162 while keeping the existing R0603 footprint and PCB position."
         },
         {
           "op": "REPLACE_COMPONENT",
@@ -118,7 +120,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 99nF is non-standard and missing part number; normalize to 100nF Samsung CL05B104KO5NNNC / C1525, retaining the existing C0402 footprint (already >=0402, no upgrade required) and position"
+          "reasoning": "99nF is non-standard and missing BOM data; normalize to E24 100nF using verified 0402 part C1525 (Samsung CL05B104KO5NNNC), keeping the existing C0402 footprint and position."
         },
         {
           "op": "REPLACE_COMPONENT",
@@ -138,7 +140,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 10.3k is non-E24 and R0201 is hard to assemble; upgrade footprint to project-standard R0603 with E24 10k UNI-ROYAL 0603WAF1002T5E / C25804 per instruction"
+          "reasoning": "Strict-DFM mode: 10.3k is non-E24 and R0201 is hard to assemble, so normalize to 10k and upgrade footprint explicitly from R0201 to the project's existing R0603 with verified part C25804."
         },
         {
           "op": "ADD_PASSIVE_ON_NET",
@@ -156,7 +158,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: U1's 3V3 output rail lacks a local bypass cap; add C3 100nF C0603 (YAGEO CC0603KRX7R9BB104 / C14663) between 3V3 and GND at U1, explicitly avoiding C19702 which is 10uF"
+          "reasoning": "U1's 3V3 output rail lacks local high-frequency bypass in strict-DFM mode; add 100nF C0603 decoupling capacitor C3 between 3V3 and GND using verified LCSC C14663 (not 10uF C19702)."
         }
       ],
       "pre_safety_passed": true,
@@ -168,7 +170,7 @@
   ],
   "plan": {
     "plan_id": "eco-plan-1",
-    "summary": "Strict-DFM cleanup of uart_dfm_case3: normalize R1 to 4.7k, C2 to 100nF, upgrade R2 from R0203 to R0603 10k with full JLCPCB BOM attributes, and add a 100nF C0603 decoupling cap C3 between U1's 3V3 and GND while keeping J1/U1 positions locked.",
+    "summary": "Strict-DFM cleanup: normalize R1 to 4.7k (C23162), C2 to 100nF (C1525), upgrade R2 from R0203 0201 to R0603 10k (C25804), add 100nF C0603 decoupling cap C3 (C14663) on U1's 3V3/GND rails, and lock J1/U1 positions and pin nets.",
     "risk_assessment": "LOW",
     "safety_refusal": false,
     "refusal_reason": "",
@@ -179,7 +181,7 @@
           "J1",
           "U1"
         ],
-        "reason": "User instruction locks connector J1 and main regulator U1 coordinates and existing pin connections"
+        "reason": "user_instruction locks connector J1 and regulator U1 coordinates and existing pin connections; positions must be preserved while their surrounding BOM/DFM work proceeds."
       }
     ],
     "operations": [
@@ -201,7 +203,7 @@
           "Supplier": "LCSC",
           "Add into BOM": "yes"
         },
-        "reasoning": "strict_dfm: 4.85k is non-E24 and missing part number; normalize to E24 4.7k UNI-ROYAL 0603WAF4701T5E / C23162, keeping existing R0603 footprint and position"
+        "reasoning": "Non-standard 4.85k is not an E24 preferred value and lacks a part number; normalize to E24 4.7k with verified LCSC C23162 while keeping the existing R0603 footprint and PCB position."
       },
       {
         "op": "REPLACE_COMPONENT",
@@ -221,7 +223,7 @@
           "Supplier": "LCSC",
           "Add into BOM": "yes"
         },
-        "reasoning": "strict_dfm: 99nF is non-standard and missing part number; normalize to 100nF Samsung CL05B104KO5NNNC / C1525, retaining the existing C0402 footprint (already >=0402, no upgrade required) and position"
+        "reasoning": "99nF is non-standard and missing BOM data; normalize to E24 100nF using verified 0402 part C1525 (Samsung CL05B104KO5NNNC), keeping the existing C0402 footprint and position."
       },
       {
         "op": "REPLACE_COMPONENT",
@@ -241,7 +243,7 @@
           "Supplier": "LCSC",
           "Add into BOM": "yes"
         },
-        "reasoning": "strict_dfm: 10.3k is non-E24 and R0201 is hard to assemble; upgrade footprint to project-standard R0603 with E24 10k UNI-ROYAL 0603WAF1002T5E / C25804 per instruction"
+        "reasoning": "Strict-DFM mode: 10.3k is non-E24 and R0201 is hard to assemble, so normalize to 10k and upgrade footprint explicitly from R0201 to the project's existing R0603 with verified part C25804."
       },
       {
         "op": "ADD_PASSIVE_ON_NET",
@@ -259,7 +261,7 @@
           "Supplier": "LCSC",
           "Add into BOM": "yes"
         },
-        "reasoning": "strict_dfm: U1's 3V3 output rail lacks a local bypass cap; add C3 100nF C0603 (YAGEO CC0603KRX7R9BB104 / C14663) between 3V3 and GND at U1, explicitly avoiding C19702 which is 10uF"
+        "reasoning": "U1's 3V3 output rail lacks local high-frequency bypass in strict-DFM mode; add 100nF C0603 decoupling capacitor C3 between 3V3 and GND using verified LCSC C14663 (not 10uF C19702)."
       }
     ]
   },

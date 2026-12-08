@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-12-08T10:26:41.509314+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_zhipu_case1_ldo_replace_meoltl00/src_project",
+  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_zhipu_case1_ldo_replace_meoltl00/out_project",
+  "instruction": "将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号 ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N， Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。 必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0) 及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。",
+  "llm": {
+    "vendor": "zhipu",
+    "gateway": "wasu",
+    "requested_model": "glm-5.3-flash",
+    "model": "glm-5-3-flash-260828",
+    "attempts": 1,
+    "repaired": false,
+    "prompt_tokens": 3315,
+    "completion_tokens": 2119,
+    "total_tokens": 5434,
+    "latency_ms": 37797,
+    "calls": [
+      {
+        "vendor": "zhipu",
+        "gateway": "wasu",
+        "requested_model": "glm-5.3-flash",
+        "model": "glm-5-3-flash-260828",
+        "prompt_tokens": 3315,
+        "completion_tokens": 2119,
+        "total_tokens": 5434,
+        "latency_ms": 37797,
+        "finish_reason": "stop",
+        "raw_id": "021796725524418b648e9cf9b6a9b44c934b76ba0ecd10d2cfb5b"
+      }
+    ]
+  },
+  "states": [
+    {
+      "state": "INIT",
+      "timestamp": "2026-12-08T10:25:21.704542+00:00",
+      "detail": "Loading project from src_project"
+    },
+    {
+      "state": "ANALYZE",
+      "timestamp": "2026-12-08T10:25:21.740435+00:00",
+      "detail": "Building deterministic hardware topology graph"
+    },
+    {
+      "state": "BASELINE_CACHE_HIT",
+      "timestamp": "2026-12-08T10:25:23.911465+00:00",
+      "detail": "Reused baseline verification cache for sha256=1bb3d2c0c793"
+    },
+    {
+      "state": "PLAN",
+      "timestamp": "2026-12-08T10:26:01.709803+00:00",
+      "detail": "round=1/3 vendor=zhipu gateway=wasu model=glm-5-3-flash-260828 ops=1"
+    },
+    {
+      "state": "SAFETY_GATE",
+      "timestamp": "2026-12-08T10:26:01.709803+00:00",
+      "detail": "round=1/3 PRE_PATCH checks"
+    },
+    {
+      "state": "PATCH",
+      "timestamp": "2026-12-08T10:26:01.709803+00:00",
+      "detail": "round=1/3 applying EcoPlan on snapshot"
+    },
+    {
+      "state": "VERIFY",
+      "timestamp": "2026-12-08T10:26:14.754107+00:00",
+      "detail": "round=1/3 running JLCEDA Pro CLI checks"
+    },
+    {
+      "state": "COMMIT_AND_REPORT",
+      "timestamp": "2026-12-08T10:26:41.508313+00:00",
+      "detail": "Committed output to out_project"
+    }
+  ],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "Replace power-rail LDO U2 (RT9193-33GB, C11548) with pin-to-pin domestic equivalent ME6211C33M5G-N (Microne, C82942, 3.3V/500mA), updating all SCH/PCB/BOM part fields while strictly preserving U2's original PCB coordinates and its two adjacent GND thermal vias.",
+      "operations": [
+        {
+          "op": "REPLACE_COMPONENT",
+          "refdes": "U2",
+          "new_mpn": "ME6211C33M5G-N",
+          "new_manufacturer": "Microne",
+          "new_footprint": null,
+          "new_lcsc": "C82942",
+          "new_value": "3.3V/500mA",
+          "preserve_position": true,
+          "update_bom_attrs": {
+            "Name": "ME6211C33M5G-N",
+            "Value": "3.3V/500mA",
+            "Manufacturer": "Microne",
+            "Manufacturer Part": "ME6211C33M5G-N",
+            "Supplier Part": "C82942",
+            "Supplier": "LCSC"
+          },
+          "reasoning": "Pin-to-pin SOT-23-5 LDO substitution requested by user: RT9193-33GB (3.3V/300mA) -> ME6211C33M5G-N (3.3V/500mA). Footprint remains SOT-23-5 (new_footprint=null, no package change), all five pin nets (VIN, GND, EN, BYP, VOUT) and nets VIN/3V3/LDO_BYP/GND are preserved untouched, satisfying pin-compatibility. SCH/PCB component attributes and BOM fields (Manufacturer Part, Supplier Part, Supplier, Value) are synchronized to the Microne part. preserve_position=true plus COMPONENT_POSITION lock enforces Δx=0, Δy=0 and leaves the two nearby GND thermal vias untouched for subsequent format-validate and SCH/PCB DRC."
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "plan": {
+    "plan_id": "eco-plan-1",
+    "summary": "Replace power-rail LDO U2 (RT9193-33GB, C11548) with pin-to-pin domestic equivalent ME6211C33M5G-N (Microne, C82942, 3.3V/500mA), updating all SCH/PCB/BOM part fields while strictly preserving U2's original PCB coordinates and its two adjacent GND thermal vias.",
+    "risk_assessment": "LOW",
+    "safety_refusal": false,
+    "refusal_reason": "",
+    "locked_constraints": [
+      {
+        "scope": "COMPONENT_POSITION",
+        "targets": [
+          "U2"
+        ],
+        "reason": "User mandates U2 PCB coordinates remain unchanged (Δx=0, Δy=0); adjacent GND thermal vias are part of U2's position-locked footprint and must not be moved or modified during the replacement patch."
+      }
+    ],
+    "operations": [
+      {
+        "op": "REPLACE_COMPONENT",
+        "refdes": "U2",
+        "new_mpn": "ME6211C33M5G-N",
+        "new_manufacturer": "Microne",
+        "new_footprint": null,
+        "new_lcsc": "C82942",
+        "new_value": "3.3V/500mA",
+        "preserve_position": true,
+        "update_bom_attrs": {
+          "Name": "ME6211C33M5G-N",
+          "Value": "3.3V/500mA",
+          "Manufacturer": "Microne",
+          "Manufacturer Part": "ME6211C33M5G-N",
+          "Supplier Part": "C82942",
+          "Supplier": "LCSC"
+        },
+        "reasoning": "Pin-to-pin SOT-23-5 LDO substitution requested by user: RT9193-33GB (3.3V/300mA) -> ME6211C33M5G-N (3.3V/500mA). Footprint remains SOT-23-5 (new_footprint=null, no package change), all five pin nets (VIN, GND, EN, BYP, VOUT) and nets VIN/3V3/LDO_BYP/GND are preserved untouched, satisfying pin-compatibility. SCH/PCB component attributes and BOM fields (Manufacturer Part, Supplier Part, Supplier, Value) are synchronized to the Microne part. preserve_position=true plus COMPONENT_POSITION lock enforces Δx=0, Δy=0 and leaves the two nearby GND thermal vias untouched for subsequent format-validate and SCH/PCB DRC."
+      }
+    ]
+  },
+  "pre_safety": {
+    "passed": true,
+    "stage": "PRE_PATCH",
+    "violations": []
+  },
+  "post_safety": {
+    "passed": true,
+    "stage": "POST_PATCH",
+    "violations": []
+  },
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "REPLACE_COMPONENT",
+      "refdes": "U2",
+      "attrs": {
+        "Name": "ME6211C33M5G-N",
+        "Value": "3.3V/500mA",
+        "Manufacturer": "Microne",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Name",
+        "Value",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier",
+        "Add into BOM"
+      ],
+      "sch_inserted": [],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Name",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    }
+  ],
+  "error_message": null
+}

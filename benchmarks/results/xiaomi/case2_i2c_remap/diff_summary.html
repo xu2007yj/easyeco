@@ -73,7 +73,7 @@
     </div>
     <div class="instr"><b>变更指令：</b>将主控 MCU U1 (STM32G030F6P6, TSSOP-20) 的 I2C_SCL 与 I2C_SDA 信号从当前 I2C1 引脚 20 (PB3_PB4_PB5_PB6_I2C1_SCL) / 1 (PB7_PB8_I2C1_SDA) 重映射到备用硬件 I2C2 引脚 16 (PA11_PA9_I2C2_SCL) / 17 (PA12_PA10_I2C2_SDA)，保持旧引脚 20 与 1 悬空断开， 同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。 严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与 32.768kHz 晶振子电路 (Y1, C4, C5)。</div>
     <div class="hash-bar">
-      UTC=2026-12-07T10:09:01.346771+00:00 | 源工程 SHA-256=1dd8f21c9214e5727b6d5149be423197f300037fadd3e49d2e41ab99a32bb0c5 (零篡改=True) | 输出工程 SHA-256=b0ff18415f19b808cd33e2decaad516d156bc0229b49790f51ebb72c23a61db1
+      UTC=2026-12-08T10:11:17.264811+00:00 | 源工程 SHA-256=1dd8f21c9214e5727b6d5149be423197f300037fadd3e49d2e41ab99a32bb0c5 (零篡改=True) | 输出工程 SHA-256=432b38a5a5e64f7b2d1700ccdb1f854ab64306bda86d4263ebf34d9f95a4e029
     </div>
   </header>
 
@@ -86,9 +86,9 @@
       <div class="kpi-sub">JSON Repairs: 1</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-label">模型原厂与接入成本</div>
       <div class="kpi-val">xiaomi/mimo-v2.6-flash</div>
-      <div class="kpi-sub">Tokens: 6671 | Latency: 16083 ms</div>
+      <div class="kpi-sub">Gateway: direct | Tokens: 6639 | Latency: 21218 ms</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">锁定器件位移漂移</div>
@@ -108,7 +108,7 @@
     <div class="kpi">
       <div class="kpi-label">执行计划操作数</div>
       <div class="kpi-val">4 ops</div>
-      <div class="kpi-sub">Risk: MEDIUM</div>
+      <div class="kpi-sub">Risk: LOW</div>
     </div>
   </section>
 
@@ -208,7 +208,7 @@
     <h3 style="margin-top:16px">3.1 闭环自修复轮次记录 (Self-Heal Rounds)</h3>
     <table>
       <thead><tr><th>轮次</th><th>快照状态</th><th>方案摘要</th><th>CLI 核验</th><th>诊断错误信息</th></tr></thead>
-      <tbody><tr><td>#1</td><td>Initial</td><td>Remap U1 I2C_SCL/I2C_SDA from I2C1 pins 20/1 to spare I2C2 pins 16/17, leaving old pins floating while R1/R2 pull-ups and U3 remain on the same nets, with locked power and crystal subcircuits untouched.</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
+      <tbody><tr><td>#1</td><td>Initial</td><td>将 U1 的 I2C_SCL/I2C_SDA 从 I2C1 引脚 20/1 重映射到备用 I2C2 引脚 16/17，旧引脚悬空，R1/R2 上拉与 U3 传感器保持在原网络，锁定的电源与晶振子电路不动。</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
     </table>
     <details>
       <summary>展开官方 CLI 网表交叉核验 (SCH_NETLIST &harr; PCB_NETLIST)</summary>
@@ -222,42 +222,42 @@
       <pre>[
   {
     &quot;state&quot;: &quot;INIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:55.512373+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:00.998282+00:00&quot;,
     &quot;detail&quot;: &quot;Loading project from src_project&quot;
   },
   {
     &quot;state&quot;: &quot;ANALYZE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:55.562535+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:01.041723+00:00&quot;,
     &quot;detail&quot;: &quot;Building deterministic hardware topology graph&quot;
   },
   {
     &quot;state&quot;: &quot;BASELINE_CACHE_HIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:57.621800+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:03.208654+00:00&quot;,
     &quot;detail&quot;: &quot;Reused baseline verification cache for sha256=1dd8f21c9214&quot;
   },
   {
     &quot;state&quot;: &quot;PLAN&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
-    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi model=mimo-v2.6-flash ops=4&quot;
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:24.429591+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi gateway=direct model=mimo-v2.6-flash ops=4&quot;
   },
   {
     &quot;state&quot;: &quot;SAFETY_GATE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:24.429591+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 PRE_PATCH checks&quot;
   },
   {
     &quot;state&quot;: &quot;PATCH&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:08:13.707923+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:24.429591+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 applying EcoPlan on snapshot&quot;
   },
   {
     &quot;state&quot;: &quot;VERIFY&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:08:36.000369+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:49.094771+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 running JLCEDA Pro CLI checks&quot;
   },
   {
     &quot;state&quot;: &quot;COMMIT_AND_REPORT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:09:01.346771+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:11:17.264811+00:00&quot;,
     &quot;detail&quot;: &quot;Committed output to out_project&quot;
   }
 ]</pre>

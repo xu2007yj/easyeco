@@ -1,0 +1,1402 @@
+{
+  "generated_at": "2026-12-08T10:45:10.006274+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "Remap STM32G030 MCU U1 I2C signals from I2C1 pins 1 and 20 to hardware I2C2 pins 16 and 17, disconnect old pins while preserving pull-up resistors R1/R2 and sensor U3 connections, avoiding modifications to locked power and oscillator subcircuits.",
+      "operations": [
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "20",
+          "old_net": "I2C_SCL",
+          "new_net": "",
+          "reasoning": "Disconnect old I2C1_SCL pin (U1 pin20) as part of remapping to I2C2"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "16",
+          "old_net": null,
+          "new_net": "I2C_SCL",
+          "reasoning": "Connect U1 pin16 (I2C2_SCL) to the I2C_SCL signal net"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "1",
+          "old_net": "I2C_SDA",
+          "new_net": "",
+          "reasoning": "Disconnect old I2C1_SDA pin (U1 pin1) as part of remapping to I2C2"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "17",
+          "old_net": null,
+          "new_net": "I2C_SDA",
+          "reasoning": "Connect U1 pin17 (I2C2_SDA) to the I2C_SDA signal net"
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "source_sha256": "1dd8f21c9214e5727b6d5149be423197f300037fadd3e49d2e41ab99a32bb0c5",
+  "output_sha256": "2860a1d3c9fa22c378a4d74f027c887a0fba71f06d514ab88666b1ff889fb247",
+  "source_intact": true,
+  "component_diffs": {
+    "U1": {
+      "before": {
+        "value": "STM32G030F6P6",
+        "mpn": "STM32G030F6P6",
+        "manufacturer": "STMicroelectronics",
+        "lcsc_part": "C529327",
+        "footprint": "TSSOP-20",
+        "pcb_x": 880.0,
+        "pcb_y": 520.0,
+        "pcb_angle": 0.0,
+        "locked": false,
+        "pins": {
+          "1": "I2C_SDA",
+          "10": null,
+          "11": null,
+          "12": null,
+          "13": null,
+          "14": null,
+          "15": null,
+          "16": null,
+          "17": null,
+          "18": null,
+          "19": "GND",
+          "2": "OSC32_IN",
+          "20": "I2C_SCL",
+          "3": "OSC32_OUT",
+          "4": "3V3",
+          "5": "GND",
+          "6": "NRST",
+          "7": null,
+          "8": null,
+          "9": null
+        }
+      },
+      "after": {
+        "value": "STM32G030F6P6",
+        "mpn": "STM32G030F6P6",
+        "manufacturer": "STMicroelectronics",
+        "lcsc_part": "C529327",
+        "footprint": "TSSOP-20",
+        "pcb_x": 880.0,
+        "pcb_y": 520.0,
+        "pcb_angle": 0.0,
+        "locked": false,
+        "pins": {
+          "1": null,
+          "10": null,
+          "11": null,
+          "12": null,
+          "13": null,
+          "14": null,
+          "15": null,
+          "16": "I2C_SCL",
+          "17": "I2C_SDA",
+          "18": null,
+          "19": "GND",
+          "2": "OSC32_IN",
+          "20": null,
+          "3": "OSC32_OUT",
+          "4": "3V3",
+          "5": "GND",
+          "6": "NRST",
+          "7": null,
+          "8": null,
+          "9": null
+        }
+      }
+    }
+  },
+  "net_diffs": {
+    "I2C_SCL": {
+      "before_pins": [
+        "R2.1",
+        "U1.20",
+        "U3.2"
+      ],
+      "after_pins": [
+        "R2.1",
+        "U1.16",
+        "U3.2"
+      ],
+      "disconnected_pins": [
+        "U1.20"
+      ],
+      "connected_pins": [
+        "U1.16"
+      ]
+    },
+    "I2C_SDA": {
+      "before_pins": [
+        "R1.1",
+        "U1.1",
+        "U3.1"
+      ],
+      "after_pins": [
+        "R1.1",
+        "U1.17",
+        "U3.1"
+      ],
+      "disconnected_pins": [
+        "U1.1"
+      ],
+      "connected_pins": [
+        "U1.17"
+      ]
+    }
+  },
+  "position_deltas": {
+    "C1": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "C2": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "C4": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "C5": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "J1": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "U2": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    },
+    "Y1": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    }
+  },
+  "subcircuit_digests": {
+    "protected": {
+      "refs": [
+        "C1",
+        "C2",
+        "C4",
+        "C5",
+        "J1",
+        "U2",
+        "Y1"
+      ],
+      "before": "5581c23b933aa418fef3b34d9108d9ae14e151b73ee00a8b2670c4160f822415",
+      "after": "5581c23b933aa418fef3b34d9108d9ae14e151b73ee00a8b2670c4160f822415",
+      "unchanged": true
+    },
+    "subgroups": [
+      {
+        "name": "subcircuit_1",
+        "refs": [
+          "C1",
+          "C2",
+          "J1",
+          "U2"
+        ],
+        "before": "22745854744c8c6a77c7afb9cc00eb55a2d28c3ddb44db1b07a87e4331d772ac",
+        "after": "22745854744c8c6a77c7afb9cc00eb55a2d28c3ddb44db1b07a87e4331d772ac",
+        "unchanged": true
+      },
+      {
+        "name": "subcircuit_2",
+        "refs": [
+          "C4",
+          "C5",
+          "Y1"
+        ],
+        "before": "eb14a2072bee2bc8454e8a82d76ef0ddcb6eaca957708195cd3ee0e5b51c1ab4",
+        "after": "eb14a2072bee2bc8454e8a82d76ef0ddcb6eaca957708195cd3ee0e5b51c1ab4",
+        "unchanged": true
+      }
+    ]
+  },
+  "before_unconnected": [
+    "U1.10",
+    "U1.11",
+    "U1.12",
+    "U1.13",
+    "U1.14",
+    "U1.15",
+    "U1.16",
+    "U1.17",
+    "U1.18",
+    "U1.7",
+    "U1.8",
+    "U1.9",
+    "U2.4"
+  ],
+  "after_unconnected": [
+    "U1.1",
+    "U1.10",
+    "U1.11",
+    "U1.12",
+    "U1.13",
+    "U1.14",
+    "U1.15",
+    "U1.18",
+    "U1.20",
+    "U1.7",
+    "U1.8",
+    "U1.9",
+    "U2.4"
+  ],
+  "after_mismatches": [],
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "20",
+      "old_net": "I2C_SCL",
+      "new_net": "",
+      "removed_wires": [
+        "6603cc497b2c355e"
+      ],
+      "relabelled_wire": null,
+      "created_wire": null,
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 4,
+      "removed_old_vias": 0
+    },
+    {
+      "index": 1,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "16",
+      "old_net": null,
+      "new_net": "I2C_SCL",
+      "removed_wires": [],
+      "relabelled_wire": null,
+      "created_wire": "e212d5a861db40c2",
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 0,
+      "removed_old_vias": 0
+    },
+    {
+      "index": 2,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "1",
+      "old_net": "I2C_SDA",
+      "new_net": "",
+      "removed_wires": [
+        "4ad9bdf1622ba6a1"
+      ],
+      "relabelled_wire": null,
+      "created_wire": null,
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 4,
+      "removed_old_vias": 1
+    },
+    {
+      "index": 3,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "17",
+      "old_net": null,
+      "new_net": "I2C_SDA",
+      "removed_wires": [],
+      "relabelled_wire": null,
+      "created_wire": "29e2833517d54c90",
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 0,
+      "removed_old_vias": 0
+    }
+  ],
+  "cli_verification": {
+    "passed": true,
+    "errors": [],
+    "strict_error_count": 5,
+    "known_upstream_error_count": 5,
+    "new_error_count": 0,
+    "strict_format_results": [
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/sch/Schematic1/Schematic1.ecfg",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"222f460a40cef4ac\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "222f460a40cef4ac",
+            "docIndex": 0,
+            "docUuid": "a8063fd55c9e1320",
+            "docType": "SCH",
+            "recordIndex": 1,
+            "fileLine": 2,
+            "offset": 189,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/sch/Schematic1/P1.esch2",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.schematic=\"a8063fd55c9e1320\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "schematic",
+            "value": "a8063fd55c9e1320",
+            "docIndex": 31,
+            "docUuid": "3166cb4279c1ed8e",
+            "docType": "SCH_PAGE",
+            "recordIndex": 606,
+            "fileLine": 607,
+            "offset": 180765,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/pcb/PCB1.epcb2",
+        "lenient": false,
+        "ok": false,
+        "error_count": 5,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"preferenceConfig\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "preferenceConfig",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 693,
+            "fileLine": 694,
+            "offset": 193380,
+            "type": "PREFERENCE",
+            "id": "PREFERENCE"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 698,
+            "fileLine": 699,
+            "offset": 195326,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"DRC\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 699,
+            "fileLine": 700,
+            "offset": 195415,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 700,
+            "fileLine": 701,
+            "offset": 195517,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 701,
+            "fileLine": 702,
+            "offset": 195613,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"222f460a40cef4ac\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "222f460a40cef4ac",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 561,
+            "fileLine": 562,
+            "offset": 166610,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      }
+    ],
+    "format_results": [
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/sch/Schematic1/Schematic1.ecfg",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"222f460a40cef4ac\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "222f460a40cef4ac",
+            "docIndex": 0,
+            "docUuid": "a8063fd55c9e1320",
+            "docType": "SCH",
+            "recordIndex": 1,
+            "fileLine": 2,
+            "offset": 189,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/sch/Schematic1/P1.esch2",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.schematic=\"a8063fd55c9e1320\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "schematic",
+            "value": "a8063fd55c9e1320",
+            "docIndex": 31,
+            "docUuid": "3166cb4279c1ed8e",
+            "docType": "SCH_PAGE",
+            "recordIndex": 606,
+            "fileLine": 607,
+            "offset": 180765,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_z3cgrivi/work/pcb/PCB1.epcb2",
+        "lenient": true,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 5,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"preferenceConfig\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "preferenceConfig",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 693,
+            "fileLine": 694,
+            "offset": 193380,
+            "type": "PREFERENCE",
+            "id": "PREFERENCE"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 698,
+            "fileLine": 699,
+            "offset": 195326,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"DRC\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 699,
+            "fileLine": 700,
+            "offset": 195415,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 700,
+            "fileLine": 701,
+            "offset": 195517,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 701,
+            "fileLine": 702,
+            "offset": 195613,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"222f460a40cef4ac\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "222f460a40cef4ac",
+            "docIndex": 29,
+            "docUuid": "c9a8b9b12d88862a",
+            "docType": "PCB",
+            "recordIndex": 561,
+            "fileLine": 562,
+            "offset": 166610,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      }
+    ],
+    "sch_drc": {
+      "passed": true,
+      "fatal_errors": 0,
+      "errors": 0,
+      "warnings": 2,
+      "violations": [
+        {
+          "type": "warn",
+          "rule": "ATTRMATCHCODE",
+          "primitives": [
+            {
+              "primitiveId": "665b0aa809419e12",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "J1($1I2)"
+            },
+            {
+              "primitiveId": "b8541c0ff726004f",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "U2($1I3)"
+            },
+            {
+              "primitiveId": "d6ee656026d8b218",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "C1($1I4)"
+            },
+            {
+              "primitiveId": "b224de5819972e99",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "C2($1I5)"
+            },
+            {
+              "primitiveId": "f571844ff76d9282",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "U1($1I6)"
+            },
+            {
+              "primitiveId": "149f7bc1b0f81131",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "C3($1I7)"
+            },
+            {
+              "primitiveId": "5d0ed4a68798b7ab",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "R3($1I8)"
+            },
+            {
+              "primitiveId": "c803325cbdd1bb3c",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "Y1($1I9)"
+            },
+            {
+              "primitiveId": "eae8ca39201c9039",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "C4($1I10)"
+            },
+            {
+              "primitiveId": "8b53ee2ea1b99232",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "C5($1I11)"
+            },
+            {
+              "primitiveId": "0fbff989ca7fd943",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "R1($1I13)"
+            },
+            {
+              "primitiveId": "70af2758a7fbd57b",
+              "sheet": "3166cb4279c1ed8e",
+              "name": "R2($1I14)"
+            }
+          ]
+        },
+        {
+          "type": "warn",
+          "rule": "CHECKFLOATPIN",
+          "primitives": [
+            {
+              "primitiveId": "b8541c0ff726004f-e5",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U2",
+              "name": "4"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e1",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "1"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e4",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "7"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e5",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "9"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e6",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "11"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e7",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "13"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e8",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "15"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e14",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "8"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e15",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "10"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e16",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "12"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e17",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "14"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e19",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "18"
+            },
+            {
+              "primitiveId": "f571844ff76d9282-e20",
+              "sheet": "3166cb4279c1ed8e",
+              "designator": "U1",
+              "name": "20"
+            }
+          ]
+        }
+      ]
+    },
+    "pcb_drc": {
+      "passed": true,
+      "fatal_errors": 0,
+      "errors": 0,
+      "warnings": 0,
+      "violations": []
+    },
+    "sch_drc_delta": {
+      "baseline": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 2
+      },
+      "after": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 2
+      },
+      "retained": [
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C1($1I4)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C2($1I5)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C3($1I7)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C4($1I10)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C5($1I11)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "J1($1I2)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "R1($1I13)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "R2($1I14)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "R3($1I8)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "U1($1I6)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "U2($1I3)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "Y1($1I9)"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.10"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.11"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.12"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.13"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.14"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.15"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.18"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.7"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.8"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.9"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U2.4"
+        ]
+      ],
+      "resolved": [
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.16"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.17"
+        ]
+      ],
+      "added": [
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.1"
+        ],
+        [
+          "warn",
+          "CHECKFLOATPIN",
+          "U1.20"
+        ]
+      ]
+    },
+    "pcb_drc_delta": {
+      "baseline": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "after": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "retained": [],
+      "resolved": [],
+      "added": []
+    },
+    "cli_netlist_cross_check": {
+      "total_nets": 8,
+      "matched_count": 8,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "rows": [
+        {
+          "net": "3V3",
+          "sch_nodes": [
+            "C2.1",
+            "C3.1",
+            "R1.2",
+            "R2.2",
+            "R3.1",
+            "U1.4",
+            "U2.5",
+            "U3.3"
+          ],
+          "pcb_nodes": [
+            "C2.1",
+            "C3.1",
+            "R1.2",
+            "R2.2",
+            "R3.1",
+            "U1.4",
+            "U2.5",
+            "U3.3"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "GND",
+          "sch_nodes": [
+            "C1.2",
+            "C2.2",
+            "C3.2",
+            "C4.2",
+            "C5.2",
+            "J1.2",
+            "U1.19",
+            "U1.5",
+            "U2.2",
+            "U3.4",
+            "U3.5"
+          ],
+          "pcb_nodes": [
+            "C1.2",
+            "C2.2",
+            "C3.2",
+            "C4.2",
+            "C5.2",
+            "J1.2",
+            "U1.19",
+            "U1.5",
+            "U2.2",
+            "U3.4",
+            "U3.5"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "I2C_SCL",
+          "sch_nodes": [
+            "R2.1",
+            "U1.16",
+            "U3.2"
+          ],
+          "pcb_nodes": [
+            "R2.1",
+            "U1.16",
+            "U3.2"
+          ],
+          "matched": true,
+          "modified": true,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "I2C_SDA",
+          "sch_nodes": [
+            "R1.1",
+            "U1.17",
+            "U3.1"
+          ],
+          "pcb_nodes": [
+            "R1.1",
+            "U1.17",
+            "U3.1"
+          ],
+          "matched": true,
+          "modified": true,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "NRST",
+          "sch_nodes": [
+            "R3.2",
+            "U1.6"
+          ],
+          "pcb_nodes": [
+            "R3.2",
+            "U1.6"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "OSC32_IN",
+          "sch_nodes": [
+            "C4.1",
+            "U1.2",
+            "Y1.1"
+          ],
+          "pcb_nodes": [
+            "C4.1",
+            "U1.2",
+            "Y1.1"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "OSC32_OUT",
+          "sch_nodes": [
+            "C5.1",
+            "U1.3",
+            "Y1.2"
+          ],
+          "pcb_nodes": [
+            "C5.1",
+            "U1.3",
+            "Y1.2"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "VIN",
+          "sch_nodes": [
+            "C1.1",
+            "J1.1",
+            "U2.1",
+            "U2.3"
+          ],
+          "pcb_nodes": [
+            "C1.1",
+            "J1.1",
+            "U2.1",
+            "U2.3"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        }
+      ]
+    },
+    "new_format_problems": []
+  },
+  "boms": {
+    "sch_bom_rows": [
+      {
+        "No.": "1",
+        "Quantity": "2",
+        "Comment": "CAP_10uF_0603",
+        "Designator": "C1,C2",
+        "Footprint": "C0603",
+        "Value": "10uF",
+        "Manufacturer Part": "CL10A106KP8NNNC",
+        "Manufacturer": "Samsung",
+        "Supplier Part": "C19702",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "2",
+        "Quantity": "1",
+        "Comment": "CAP_100nF_0402",
+        "Designator": "C3",
+        "Footprint": "C0402",
+        "Value": "100nF",
+        "Manufacturer Part": "CC0402KRX7R7BB104",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C1525",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "3",
+        "Quantity": "2",
+        "Comment": "CAP_12pF_0402",
+        "Designator": "C4,C5",
+        "Footprint": "C0402",
+        "Value": "12pF",
+        "Manufacturer Part": "CC0402JRNPO9BN120",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C1547",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "4",
+        "Quantity": "1",
+        "Comment": "PWR_IN",
+        "Designator": "J1",
+        "Footprint": "HDR_2P",
+        "Value": "5V_IN",
+        "Manufacturer Part": "B2B-XH-A",
+        "Manufacturer": "JST",
+        "Supplier Part": "C157986",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "5",
+        "Quantity": "2",
+        "Comment": "RES_4.7k_0603",
+        "Designator": "R1,R2",
+        "Footprint": "R0603",
+        "Value": "4.7k",
+        "Manufacturer Part": "RC0603FR-074K7L",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C23162",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "6",
+        "Quantity": "1",
+        "Comment": "RES_10k_0402",
+        "Designator": "R3",
+        "Footprint": "R0402",
+        "Value": "10k",
+        "Manufacturer Part": "RC0402FR-0710KL",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C25744",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "7",
+        "Quantity": "1",
+        "Comment": "STM32G030F6P6",
+        "Designator": "U1",
+        "Footprint": "TSSOP-20",
+        "Value": "STM32G030F6P6",
+        "Manufacturer Part": "STM32G030F6P6",
+        "Manufacturer": "STMicroelectronics",
+        "Supplier Part": "C529327",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "8",
+        "Quantity": "1",
+        "Comment": "ME6211C33M5G-N",
+        "Designator": "U2",
+        "Footprint": "SOT-23-5",
+        "Value": "3.3V/500mA",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Manufacturer": "Microne",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "9",
+        "Quantity": "1",
+        "Comment": "SHT40-AD1B-R2",
+        "Designator": "U3",
+        "Footprint": "DFN-4-1EP",
+        "Value": "SHT40",
+        "Manufacturer Part": "SHT40-AD1B-R2",
+        "Manufacturer": "Sensirion",
+        "Supplier Part": "C2909887",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "10",
+        "Quantity": "1",
+        "Comment": "FC-135_32.768KHz",
+        "Designator": "Y1",
+        "Footprint": "XTAL_3215",
+        "Value": "32.768kHz",
+        "Manufacturer Part": "FC-135 32.7680KA-A3",
+        "Manufacturer": "Epson",
+        "Supplier Part": "C32346",
+        "Supplier": "LCSC"
+      }
+    ],
+    "pcb_bom_rows": [
+      {
+        "No.": "1",
+        "Quantity": "2",
+        "Comment": "CAP_10uF_0603",
+        "Designator": "C1,C2",
+        "Footprint": "C0603",
+        "Value": "10uF",
+        "Manufacturer Part": "CL10A106KP8NNNC",
+        "Manufacturer": "Samsung",
+        "Supplier Part": "C19702",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "2",
+        "Quantity": "1",
+        "Comment": "CAP_100nF_0402",
+        "Designator": "C3",
+        "Footprint": "C0402",
+        "Value": "100nF",
+        "Manufacturer Part": "CC0402KRX7R7BB104",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C1525",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "3",
+        "Quantity": "2",
+        "Comment": "CAP_12pF_0402",
+        "Designator": "C4,C5",
+        "Footprint": "C0402",
+        "Value": "12pF",
+        "Manufacturer Part": "CC0402JRNPO9BN120",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C1547",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "4",
+        "Quantity": "1",
+        "Comment": "PWR_IN",
+        "Designator": "J1",
+        "Footprint": "HDR_2P",
+        "Value": "5V_IN",
+        "Manufacturer Part": "B2B-XH-A",
+        "Manufacturer": "JST",
+        "Supplier Part": "C157986",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "5",
+        "Quantity": "2",
+        "Comment": "RES_4.7k_0603",
+        "Designator": "R1,R2",
+        "Footprint": "R0603",
+        "Value": "4.7k",
+        "Manufacturer Part": "RC0603FR-074K7L",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C23162",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "6",
+        "Quantity": "1",
+        "Comment": "RES_10k_0402",
+        "Designator": "R3",
+        "Footprint": "R0402",
+        "Value": "10k",
+        "Manufacturer Part": "RC0402FR-0710KL",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C25744",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "7",
+        "Quantity": "1",
+        "Comment": "STM32G030F6P6",
+        "Designator": "U1",
+        "Footprint": "TSSOP-20",
+        "Value": "STM32G030F6P6",
+        "Manufacturer Part": "STM32G030F6P6",
+        "Manufacturer": "STMicroelectronics",
+        "Supplier Part": "C529327",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "8",
+        "Quantity": "1",
+        "Comment": "ME6211C33M5G-N",
+        "Designator": "U2",
+        "Footprint": "SOT-23-5",
+        "Value": "3.3V/500mA",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Manufacturer": "Microne",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "9",
+        "Quantity": "1",
+        "Comment": "SHT40-AD1B-R2",
+        "Designator": "U3",
+        "Footprint": "DFN-4-1EP",
+        "Value": "SHT40",
+        "Manufacturer Part": "SHT40-AD1B-R2",
+        "Manufacturer": "Sensirion",
+        "Supplier Part": "C2909887",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "10",
+        "Quantity": "1",
+        "Comment": "FC-135_32.768KHz",
+        "Designator": "Y1",
+        "Footprint": "XTAL_3215",
+        "Value": "32.768kHz",
+        "Manufacturer Part": "FC-135 32.7680KA-A3",
+        "Manufacturer": "Epson",
+        "Supplier Part": "C32346",
+        "Supplier": "LCSC"
+      }
+    ],
+    "errors": []
+  }
+}

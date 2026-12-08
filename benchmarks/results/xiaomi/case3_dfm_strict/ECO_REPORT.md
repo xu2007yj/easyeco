@@ -1,21 +1,22 @@
 # EasyECO 工程变更报告 (COMMITTED)
 
-- **生成时间 (UTC)**：`2026-12-07T10:11:29.964994+00:00`
+- **生成时间 (UTC)**：`2026-12-08T10:13:51.606057+00:00`
 - **运行模式**：`strict_dfm=True` | `baseline_cache_hit=True` | `heal_rounds=1`
 - **变更指令**：排查并修复工程中 R1 (当前非标阻值 4.85k 缺料号 -> 规范化为 E24 标准 4.7k UNI-ROYAL 0603WAF4701T5E / C23162)、 C2 (当前非标容值 99nF 缺料号 -> 规范化为 100nF Samsung CL05B104KO5NNNC / C1525) 以及 R2 (当前值 10.3k 缺料号 -> 规范化为 10k) 的标称值与缺失 BOM/LCSC 属性。 严格遵守 constraints.strict_dfm 模式规则： 当 strict_dfm=false (默认模式) 时，保留 R2 原有 R0201 封装并仅补齐属性与 E24 标称值 (如 YAGEO RC0201FR-0710KL / C106225)，不得新增额外器件； 当 strict_dfm=true (--strict-dfm 严格模式) 时，除修复上述属性外，必须使用 REPLACE_COMPONENT 将 R2 从难贴装的 R0201 升级为工程内已有的 R0603 封装 (UNI-ROYAL 0603WAF1002T5E / C25804)，并在 U1 的 3V3 与 GND 网络间通过 ADD_PASSIVE_ON_NET 新增一颗 C0603 100nF 去耦滤波电容 C3 (YAGEO CC0603KRX7R9BB104 / C14663，严禁误用 10uF 的 C19702)。 锁定连接器 J1 与主稳压器 U1 坐标及既有引脚连接关系不动。
 - **源工程 SHA-256**：`bd27fc24df400ac993ec5389a18503ca250c98bec62a0a4d0f763965d3df0bd3` (源目录零篡改校验: `True`)
-- **输出工程 SHA-256**：`f012ca1ff06a0aac5aea920165654a0761e19c93bbceffcc2d3c69769e821939`
+- **输出工程 SHA-256**：`c218d28ab7f4c1cd9c1c2a988249cdf8c1cecb9b5e45509e99c07ed2d6e36530`
 
 ## 一、模型规划遥测 (LLM Telemetry)
 
-- **Vendor**：`xiaomi`
+- **模型原厂 (Vendor)**：`xiaomi`
+- **接入通道 (Gateway)**：`direct`
 - **API 返回模型版本**：`mimo-v2.6-flash`
 - **JSON 修复轮次**：attempts=`1`, repaired=`False`
-- **Token 统计**：prompt=`4058`, completion=`1393`, total=`5451`, latency=`38933 ms`
+- **Token 统计**：prompt=`4058`, completion=`1474`, total=`5532`, latency=`37763 ms`
 
 ## 二、ECO 变更计划与执行明细
 
-- **Plan Summary**：Strict-DFM cleanup of uart_dfm_case3: normalize R1 to 4.7k, C2 to 100nF, upgrade R2 from R0203 to R0603 10k with full JLCPCB BOM attributes, and add a 100nF C0603 decoupling cap C3 between U1's 3V3 and GND while keeping J1/U1 positions locked.
+- **Plan Summary**：Strict-DFM cleanup: normalize R1 to 4.7k (C23162), C2 to 100nF (C1525), upgrade R2 from R0203 0201 to R0603 10k (C25804), add 100nF C0603 decoupling cap C3 (C14663) on U1's 3V3/GND rails, and lock J1/U1 positions and pin nets.
 - **Risk Assessment**：`LOW`
 
 | # | 操作类型 (Op) | 目标位号 | 核心参数摘要 |

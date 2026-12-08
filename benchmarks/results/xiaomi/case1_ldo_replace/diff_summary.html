@@ -73,7 +73,7 @@
     </div>
     <div class="instr"><b>变更指令：</b>将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号 ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N， Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。 必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0) 及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。</div>
     <div class="hash-bar">
-      UTC=2026-12-07T10:07:55.377097+00:00 | 源工程 SHA-256=1bb3d2c0c793d4507174346585d67afb05d88d534eb560d79ed269085895bb05 (零篡改=True) | 输出工程 SHA-256=e644f3632a355275a559cd71bdfaec77335cc843a9b229d163e67c170346777e
+      UTC=2026-12-08T10:10:00.890177+00:00 | 源工程 SHA-256=1bb3d2c0c793d4507174346585d67afb05d88d534eb560d79ed269085895bb05 (零篡改=True) | 输出工程 SHA-256=e644f3632a355275a559cd71bdfaec77335cc843a9b229d163e67c170346777e
     </div>
   </header>
 
@@ -86,9 +86,9 @@
       <div class="kpi-sub">JSON Repairs: 1</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">模型与推理成本</div>
+      <div class="kpi-label">模型原厂与接入成本</div>
       <div class="kpi-val">xiaomi/mimo-v2.6-flash</div>
-      <div class="kpi-sub">Tokens: 4911 | Latency: 46160 ms</div>
+      <div class="kpi-sub">Gateway: direct | Tokens: 4475 | Latency: 27417 ms</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">锁定器件位移漂移</div>
@@ -171,7 +171,7 @@
     <h3 style="margin-top:16px">3.1 闭环自修复轮次记录 (Self-Heal Rounds)</h3>
     <table>
       <thead><tr><th>轮次</th><th>快照状态</th><th>方案摘要</th><th>CLI 核验</th><th>诊断错误信息</th></tr></thead>
-      <tbody><tr><td>#1</td><td>Initial</td><td>Replace LDO U2 with pin-compatible domestic ME6211C33M5G-N (SOT-23-5, 3.3V/500mA, LCSC C82942) while updating SCH/PCB/BOM attributes and locking U2&#x27;s original PCB coordinates and adjacent GND thermal vias.</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
+      <tbody><tr><td>#1</td><td>Initial</td><td>Replace LDO U2 with pin-to-pin domestic alternative ME6211C33M5G-N (Microne, LCSC C82942, 3.3V/500mA), updating schematic/PCB/BOM attributes while locking U2&#x27;s original coordinates and nearby GND thermal vias.</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
     </table>
     <details>
       <summary>展开官方 CLI 网表交叉核验 (SCH_NETLIST &harr; PCB_NETLIST)</summary>
@@ -185,42 +185,42 @@
       <pre>[
   {
     &quot;state&quot;: &quot;INIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:06:29.494661+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:08:48.147584+00:00&quot;,
     &quot;detail&quot;: &quot;Loading project from src_project&quot;
   },
   {
     &quot;state&quot;: &quot;ANALYZE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:06:29.528354+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:08:48.181601+00:00&quot;,
     &quot;detail&quot;: &quot;Building deterministic hardware topology graph&quot;
   },
   {
     &quot;state&quot;: &quot;BASELINE_CACHE_HIT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:06:31.537173+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:08:50.764184+00:00&quot;,
     &quot;detail&quot;: &quot;Reused baseline verification cache for sha256=1bb3d2c0c793&quot;
   },
   {
     &quot;state&quot;: &quot;PLAN&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:17.700544+00:00&quot;,
-    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi model=mimo-v2.6-flash ops=2&quot;
+    &quot;timestamp&quot;: &quot;2026-12-08T10:09:18.183425+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 vendor=xiaomi gateway=direct model=mimo-v2.6-flash ops=2&quot;
   },
   {
     &quot;state&quot;: &quot;SAFETY_GATE&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:17.700544+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:09:18.183425+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 PRE_PATCH checks&quot;
   },
   {
     &quot;state&quot;: &quot;PATCH&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:17.700544+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:09:18.183425+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 applying EcoPlan on snapshot&quot;
   },
   {
     &quot;state&quot;: &quot;VERIFY&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:30.521521+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:09:33.223012+00:00&quot;,
     &quot;detail&quot;: &quot;round=1/3 running JLCEDA Pro CLI checks&quot;
   },
   {
     &quot;state&quot;: &quot;COMMIT_AND_REPORT&quot;,
-    &quot;timestamp&quot;: &quot;2026-12-07T10:07:55.377097+00:00&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:10:00.889172+00:00&quot;,
     &quot;detail&quot;: &quot;Committed output to out_project&quot;
   }
 ]</pre>

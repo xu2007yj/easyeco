@@ -356,3 +356,97 @@ def test_thinking_routes_default_max_tokens_ge_4096_and_runtime_budget(
     # Explicit probe override (e.g., max_tokens=16) is still honored strictly
     adapter.chat(reg.resolve("zhipu", gateway="wasu"), [LlmMessage(role="user", content="ping")], max_tokens=16)
     assert seen_max_tokens[-1] == 16
+
+
+def test_custom_openai_gateway_and_tencent_routing(monkeypatch: pytest.MonkeyPatch) -> None:
+    reg = ProviderRegistry.from_yaml(Path(__file__).resolve().parent.parent / "providers.yaml")
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "")
+    monkeypatch.setenv("CUSTOM_OPENAI_BASE_URL", "")
+
+    assert "custom_openai" in reg.list_gateways()
+    assert "custom_openai" not in reg.list_vendors()
+    assert "tencent" in reg.list_vendors()
+    assert reg.canonical_vendor("hunyuan") == "tencent"
+
+    # API key alone without base_url must NOT activate custom_openai
+    monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", "dummy-custom-key")
+    assert "custom_openai" not in reg.configured_gateways()
+    assert "tencent" not in reg.configured_vendors()
+
+    # Setting CUSTOM_OPENAI_BASE_URL unlocks tencent + minimax/zhipu custom_openai routes
+    monkeypatch.setenv("CUSTOM_OPENAI_BASE_URL", "https://custom-gw.example/v1")
+    assert "custom_openai" in reg.configured_gateways()
+    configured = set(reg.configured_vendors(gateway="auto"))
+    assert {"tencent", "minimax", "zhipu"}.issubset(configured)
+
+    tencent_resolved = reg.resolve("hunyuan", gateway="auto")
+    assert tencent_resolved.vendor == "tencent"
+    assert tencent_resolved.gateway == "custom_openai"
+    assert tencent_resolved.model == "hy4flash"
+    assert tencent_resolved.base_url == "https://custom-gw.example/v1"
+    assert tencent_resolved.default_max_tokens == 16384
+    assert tencent_resolved.stream is True
+
+    zhipu_backup = reg.resolve("zhipu", gateway="custom_openai")
+    assert zhipu_backup.model == "glm-5.4"
+    assert zhipu_backup.default_max_tokens == 16384
+    assert zhipu_backup.stream is True
+    minimax_backup = reg.resolve("minimax", gateway="custom_openai")
+    assert minimax_backup.model == "minimax-m3.1-flash"
+    assert minimax_backup.default_max_tokens == 16384
+    assert minimax_backup.stream is True
+
+    # When both WASU and CUSTOM_OPENAI are present, auto prefers wasu first for zhipu/minimax
+    monkeypatch.setenv("WASU_API_KEY", "dummy-wasu-key")
+    assert reg.resolve("zhipu", gateway="auto").gateway == "wasu"
+    assert reg.resolve("minimax", gateway="auto").gateway == "wasu"
+    assert reg.resolve("tencent", gateway="auto").gateway == "custom_openai"
+
+
+def test_openai_sse_streaming_and_http_524_auto_fallback() -> None:
+    seen_payloads: list[dict[str, object]] = []
+    sse_body = "\n".join(
+        [
+            'data: {"id":"cmpl-sse-1","model":"hy4-flash","choices":[{"index":0,"delta":{"reasoning_content":"think "}}]}',
+            "",
+            'data: {"id":"cmpl-sse-1","model":"hy4-flash","choices":[{"index":0,"delta":{"content":"{\\"ok\\":true}"},"finish_reason":"stop"}]}',
+            "",
+            'data: {"id":"cmpl-sse-1","model":"hy4-flash","choices":[],"usage":{"prompt_tokens":30,"completion_tokens":12,"total_tokens":42}}',
+            "",
+            "data: [DONE]",
+            "",
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_payloads.append(body)
+        if not body.get("stream"):
+            return httpx.Response(524, text="")
+        if "stream_options" in body:
+            return httpx.Response(400, text="Unsupported parameter: stream_options")
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text=sse_body,
+        )
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(handler)), max_transport_retries=0)
+    provider = ResolvedProvider(
+        vendor="tencent",
+        gateway="custom_openai",
+        base_url="https://mock.llm.local/v1",
+        api_key="dummy-key",
+        model="hy4flash",
+        stream=False,
+    )
+    resp = adapter.chat(provider, [LlmMessage(role="user", content="ping")])
+    assert resp.model == "hy4-flash"
+    assert resp.content == '{"ok":true}'
+    assert resp.total_tokens == 42
+    assert resp.finish_reason == "stop"
+    assert seen_payloads[0].get("stream") is None
+    assert seen_payloads[1].get("stream") is True
+    assert seen_payloads[2].get("stream") is True
+    assert "stream_options" not in seen_payloads[2]

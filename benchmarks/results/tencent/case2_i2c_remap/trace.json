@@ -1,0 +1,260 @@
+{
+  "generated_at": "2026-12-08T10:04:35.512304+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_tencent_case2_i2c_remap_hwtzno6c/src_project",
+  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_tencent_case2_i2c_remap_hwtzno6c/out_project",
+  "instruction": "将主控 MCU U1 (STM32G030F6P6, TSSOP-20) 的 I2C_SCL 与 I2C_SDA 信号从当前 I2C1 引脚 20 (PB3_PB4_PB5_PB6_I2C1_SCL) / 1 (PB7_PB8_I2C1_SDA) 重映射到备用硬件 I2C2 引脚 16 (PA11_PA9_I2C2_SCL) / 17 (PA12_PA10_I2C2_SDA)，保持旧引脚 20 与 1 悬空断开， 同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。 严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与 32.768kHz 晶振子电路 (Y1, C4, C5)。",
+  "llm": {
+    "vendor": "tencent",
+    "gateway": "custom_openai",
+    "requested_model": "hy4flash",
+    "model": "hy4flash",
+    "attempts": 1,
+    "repaired": false,
+    "prompt_tokens": 5571,
+    "completion_tokens": 5921,
+    "total_tokens": 11492,
+    "latency_ms": 41604,
+    "calls": [
+      {
+        "vendor": "tencent",
+        "gateway": "custom_openai",
+        "requested_model": "hy4flash",
+        "model": "hy4flash",
+        "prompt_tokens": 5571,
+        "completion_tokens": 5921,
+        "total_tokens": 11492,
+        "latency_ms": 41604,
+        "finish_reason": "stop",
+        "raw_id": "chatcmpl-wb-023f0c5ff7ef4087"
+      }
+    ]
+  },
+  "states": [
+    {
+      "state": "INIT",
+      "timestamp": "2026-12-08T10:02:48.768190+00:00",
+      "detail": "Loading project from src_project"
+    },
+    {
+      "state": "ANALYZE",
+      "timestamp": "2026-12-08T10:02:48.814532+00:00",
+      "detail": "Building deterministic hardware topology graph"
+    },
+    {
+      "state": "BASELINE_CACHE_HIT",
+      "timestamp": "2026-12-08T10:02:50.978725+00:00",
+      "detail": "Reused baseline verification cache for sha256=1dd8f21c9214"
+    },
+    {
+      "state": "PLAN",
+      "timestamp": "2026-12-08T10:03:32.584320+00:00",
+      "detail": "round=1/3 vendor=tencent gateway=custom_openai model=hy4flash ops=4"
+    },
+    {
+      "state": "SAFETY_GATE",
+      "timestamp": "2026-12-08T10:03:32.585323+00:00",
+      "detail": "round=1/3 PRE_PATCH checks"
+    },
+    {
+      "state": "PATCH",
+      "timestamp": "2026-12-08T10:03:32.585323+00:00",
+      "detail": "round=1/3 applying EcoPlan on snapshot"
+    },
+    {
+      "state": "VERIFY",
+      "timestamp": "2026-12-08T10:04:01.663756+00:00",
+      "detail": "round=1/3 running JLCEDA Pro CLI checks"
+    },
+    {
+      "state": "COMMIT_AND_REPORT",
+      "timestamp": "2026-12-08T10:04:35.512304+00:00",
+      "detail": "Committed output to out_project"
+    }
+  ],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "将 U1 的 I2C_SCL/I2C_SDA 从 I2C1 引脚重映射到 I2C2 引脚并断开旧引脚，保持 R1/R2/U3 网络不变、同步 PCB/DRC，且不触碰锁定电源与 32.768kHz 晶振子电路。",
+      "operations": [
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "20",
+          "old_net": "I2C_SCL",
+          "new_net": "",
+          "reasoning": "断开 U1.20 的原 I2C_SCL，使旧 I2C1 SCL 引脚悬空；R2.1 与 U3.2 保持在 I2C_SCL 网络。"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "1",
+          "old_net": "I2C_SDA",
+          "new_net": "",
+          "reasoning": "断开 U1.1 的原 I2C_SDA，使旧 I2C1 SDA 引脚悬空；R1.1 与 U3.1 保持在 I2C_SDA 网络。"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "16",
+          "old_net": null,
+          "new_net": "I2C_SCL",
+          "reasoning": "将 I2C_SCL 连接到备用硬件 I2C2 引脚 U1.16；仅改 U1 网络并同步 PCB 连线/DRC，锁定子电路不受影响。"
+        },
+        {
+          "op": "REMAP_PIN_NET",
+          "refdes": "U1",
+          "pin_number": "17",
+          "old_net": null,
+          "new_net": "I2C_SDA",
+          "reasoning": "将 I2C_SDA 连接到备用硬件 I2C2 引脚 U1.17；R1 与 U3 仍在 I2C_SDA 网络，执行 PCB 连线/DRC 校验。"
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "plan": {
+    "plan_id": "eco-plan-i2c2-remap",
+    "summary": "将 U1 的 I2C_SCL/I2C_SDA 从 I2C1 引脚重映射到 I2C2 引脚并断开旧引脚，保持 R1/R2/U3 网络不变、同步 PCB/DRC，且不触碰锁定电源与 32.768kHz 晶振子电路。",
+    "risk_assessment": "LOW",
+    "safety_refusal": false,
+    "refusal_reason": "",
+    "locked_constraints": [
+      {
+        "scope": "SUBCIRCUIT",
+        "targets": [
+          "J1",
+          "U2",
+          "C1",
+          "C2"
+        ],
+        "reason": "锁定电源子电路，禁止改动元件、网络或 PCB 位置。"
+      },
+      {
+        "scope": "SUBCIRCUIT",
+        "targets": [
+          "Y1",
+          "C4",
+          "C5"
+        ],
+        "reason": "锁定 32.768kHz 晶振子电路，禁止改动元件、网络或 PCB 位置。"
+      }
+    ],
+    "operations": [
+      {
+        "op": "REMAP_PIN_NET",
+        "refdes": "U1",
+        "pin_number": "20",
+        "old_net": "I2C_SCL",
+        "new_net": "",
+        "reasoning": "断开 U1.20 的原 I2C_SCL，使旧 I2C1 SCL 引脚悬空；R2.1 与 U3.2 保持在 I2C_SCL 网络。"
+      },
+      {
+        "op": "REMAP_PIN_NET",
+        "refdes": "U1",
+        "pin_number": "1",
+        "old_net": "I2C_SDA",
+        "new_net": "",
+        "reasoning": "断开 U1.1 的原 I2C_SDA，使旧 I2C1 SDA 引脚悬空；R1.1 与 U3.1 保持在 I2C_SDA 网络。"
+      },
+      {
+        "op": "REMAP_PIN_NET",
+        "refdes": "U1",
+        "pin_number": "16",
+        "old_net": null,
+        "new_net": "I2C_SCL",
+        "reasoning": "将 I2C_SCL 连接到备用硬件 I2C2 引脚 U1.16；仅改 U1 网络并同步 PCB 连线/DRC，锁定子电路不受影响。"
+      },
+      {
+        "op": "REMAP_PIN_NET",
+        "refdes": "U1",
+        "pin_number": "17",
+        "old_net": null,
+        "new_net": "I2C_SDA",
+        "reasoning": "将 I2C_SDA 连接到备用硬件 I2C2 引脚 U1.17；R1 与 U3 仍在 I2C_SDA 网络，执行 PCB 连线/DRC 校验。"
+      }
+    ]
+  },
+  "pre_safety": {
+    "passed": true,
+    "stage": "PRE_PATCH",
+    "violations": []
+  },
+  "post_safety": {
+    "passed": true,
+    "stage": "POST_PATCH",
+    "violations": []
+  },
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "20",
+      "old_net": "I2C_SCL",
+      "new_net": "",
+      "removed_wires": [
+        "6603cc497b2c355e"
+      ],
+      "relabelled_wire": null,
+      "created_wire": null,
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 4,
+      "removed_old_vias": 0
+    },
+    {
+      "index": 1,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "1",
+      "old_net": "I2C_SDA",
+      "new_net": "",
+      "removed_wires": [
+        "4ad9bdf1622ba6a1"
+      ],
+      "relabelled_wire": null,
+      "created_wire": null,
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 4,
+      "removed_old_vias": 1
+    },
+    {
+      "index": 2,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "16",
+      "old_net": null,
+      "new_net": "I2C_SCL",
+      "removed_wires": [],
+      "relabelled_wire": null,
+      "created_wire": "0a5f35fd55364ee4",
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 0,
+      "removed_old_vias": 0
+    },
+    {
+      "index": 3,
+      "op": "REMAP_PIN_NET",
+      "refdes": "U1",
+      "pin_number": "17",
+      "old_net": null,
+      "new_net": "I2C_SDA",
+      "removed_wires": [],
+      "relabelled_wire": null,
+      "created_wire": "14a41669b2174662",
+      "pcb_pad_updated": true,
+      "removed_old_pad_stubs": 0,
+      "removed_old_vias": 0
+    }
+  ],
+  "error_message": null
+}

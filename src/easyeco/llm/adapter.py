@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
 from pathlib import Path
 from typing import Any, Literal, Sequence
+from urllib.parse import urlparse
 
 import httpx
 import yaml
@@ -33,7 +35,7 @@ _SECRET_MASK_RE = re.compile(
     re.IGNORECASE,
 )
 
-_GATEWAY_PRIORITY = ("direct", "wasu", "aliyun_bailian", "openrouter", "siliconflow")
+_GATEWAY_PRIORITY = ("direct", "wasu", "custom_openai", "aliyun_bailian", "openrouter", "siliconflow")
 DEFAULT_MAX_TOKENS = 4096
 
 
@@ -91,10 +93,11 @@ class GatewayConfig(BaseModel):
 
     gateway: str
     protocol: Literal["openai_compat", "anthropic", "gemini"] = "openai_compat"
-    base_url: str
+    base_url: str = ""
     base_url_env: str | None = None
     api_key_env: str
     chat_path: str = "/chat/completions"
+    stream: bool = False
     extra_headers: dict[str, str] = Field(default_factory=dict)
 
 
@@ -108,6 +111,7 @@ class RouteConfig(BaseModel):
     default_model: str
     supports_json_mode: bool = False
     chat_path: str | None = None
+    stream: bool | None = None
     extra_headers: dict[str, str] = Field(default_factory=dict)
     omit_temperature: bool = False
     default_temperature: float | None = None
@@ -138,6 +142,7 @@ class ResolvedProvider(BaseModel):
     model: str
     supports_json_mode: bool = False
     chat_path: str = "/chat/completions"
+    stream: bool = False
     extra_headers: dict[str, str] = Field(default_factory=dict)
     omit_temperature: bool = False
     default_temperature: float | None = None
@@ -272,18 +277,28 @@ class ProviderRegistry:
         url_env = route.base_url_env or (gw_cfg.base_url_env if gw_cfg else None)
         return api_env, url_env, gw_cfg
 
+    def _route_has_base_url(self, route_name: str, route: RouteConfig) -> bool:
+        _, url_env, gw_cfg = self._route_env_creds(route_name, route)
+        if route.base_url or (gw_cfg and gw_cfg.base_url):
+            return True
+        return bool(url_env and os.environ.get(url_env, "").strip())
+
     def _route_is_configured(self, route_name: str, route: RouteConfig) -> bool:
         api_env, _, _ = self._route_env_creds(route_name, route)
-        return bool(api_env and os.environ.get(api_env, "").strip())
+        return bool(api_env and os.environ.get(api_env, "").strip()) and self._route_has_base_url(
+            route_name, route
+        )
 
     def configured_gateways(self) -> list[str]:
         """Return configured gateway keys present in environment / `.env`."""
         load_dotenv_if_present()
-        return [
-            name
-            for name, cfg in sorted(self.gateways.items())
-            if cfg.api_key_env and os.environ.get(cfg.api_key_env, "").strip()
-        ]
+        out: list[str] = []
+        for name, cfg in sorted(self.gateways.items()):
+            has_key = bool(cfg.api_key_env and os.environ.get(cfg.api_key_env, "").strip())
+            has_url = bool(cfg.base_url or (cfg.base_url_env and os.environ.get(cfg.base_url_env, "").strip()))
+            if has_key and has_url:
+                out.append(name)
+        return out
 
     def configured_vendors(
         self,
@@ -385,6 +400,7 @@ class ProviderRegistry:
 
         protocol = route.protocol or (gw_cfg.protocol if gw_cfg else "openai_compat")
         chat_path = route.chat_path or (gw_cfg.chat_path if gw_cfg else "/chat/completions")
+        stream_mode = route.stream if route.stream is not None else (gw_cfg.stream if gw_cfg else False)
         extra_headers = {
             **(gw_cfg.extra_headers if gw_cfg else {}),
             **route.extra_headers,
@@ -400,6 +416,7 @@ class ProviderRegistry:
             model=resolved_model,
             supports_json_mode=route.supports_json_mode,
             chat_path=chat_path,
+            stream=stream_mode,
             extra_headers=extra_headers,
             omit_temperature=route.omit_temperature,
             default_temperature=route.default_temperature,
@@ -481,32 +498,59 @@ class LlmAdapter:
         )
 
         own_client = self._external_client is None
-        retries = self._max_transport_retries if own_client else 1
+        transport_retries_left = self._max_transport_retries if own_client else 1
         data: dict[str, Any] | None = None
         adapted_400 = False
-        for attempt in range(retries + 1):
+        adapted_524_stream = False
+        use_stream = provider.protocol == "openai_compat" and provider.stream
+        secret_tokens = [provider.api_key]
+        if provider.gateway == "custom_openai":
+            secret_tokens.append(provider.base_url)
+            host = urlparse(provider.base_url).hostname or ""
+            if host and len(host) >= 6:
+                secret_tokens.append(host)
+
+        attempt = 0
+        while True:
             client = self._external_client or httpx.Client(timeout=self._timeout_s)
             try:
-                resp = client.post(url, headers=headers, json=payload)
-                if resp.status_code in (429, 502, 503, 504) and attempt < retries:
-                    time.sleep(self._retry_delay(resp, attempt))
+                if use_stream and provider.protocol == "openai_compat":
+                    status_code, body_text, stream_data = self._post_openai_stream(
+                        client, url, headers, payload, provider
+                    )
+                else:
+                    resp = client.post(url, headers=headers, json=payload)
+                    status_code = resp.status_code
+                    body_text = resp.text
+                    stream_data = None
+                if status_code == 524 and not adapted_524_stream and provider.protocol == "openai_compat":
+                    # CDN / edge proxies (e.g. EdgeOne/Cloudflare) time out long non-streaming requests (~15s); switch to SSE.
+                    adapted_524_stream = True
+                    use_stream = True
                     continue
-                if resp.status_code == 400 and not adapted_400 and provider.protocol == "openai_compat":
-                    if self._adapt_openai_bad_request(payload, resp.text):
+                if status_code in (429, 502, 503, 504) and transport_retries_left > 0:
+                    transport_retries_left -= 1
+                    time.sleep(self._retry_delay(resp if not use_stream else None, attempt))
+                    attempt += 1
+                    continue
+                if status_code == 400 and not adapted_400 and provider.protocol == "openai_compat":
+                    if self._adapt_openai_bad_request(payload, body_text):
                         adapted_400 = True
                         continue
-                if resp.status_code >= 400:
-                    body_preview = _redact_secrets(resp.text[:500], [provider.api_key])
+                if status_code >= 400:
+                    body_preview = _redact_secrets(body_text[:500], secret_tokens)
                     raise EasyECOError(
-                        f"LLM API error from vendor '{provider.vendor}' (gateway={provider.gateway}, HTTP {resp.status_code}): {body_preview}",
+                        f"LLM API error from vendor '{provider.vendor}' (gateway={provider.gateway}, HTTP {status_code}): {body_preview}",
                     )
-                data = resp.json()
+                data = stream_data if stream_data is not None else resp.json()
                 break
             except httpx.HTTPError as exc:
-                if attempt < retries and own_client:
+                if transport_retries_left > 0 and own_client:
+                    transport_retries_left -= 1
                     time.sleep(self._retry_delay(None, attempt))
+                    attempt += 1
                     continue
-                msg = _redact_secrets(str(exc), [provider.api_key])
+                msg = _redact_secrets(str(exc), secret_tokens)
                 raise EasyECOError(
                     f"Network/HTTP error calling vendor '{provider.vendor}' (gateway={provider.gateway}): {msg}",
                 ) from exc
@@ -517,6 +561,96 @@ class LlmAdapter:
         assert data is not None
         latency_ms = max(1, int(round((time.perf_counter() - t0) * 1000)))
         return self._parse_response(provider, data, latency_ms)
+
+    @staticmethod
+    def _post_openai_stream(
+        client: httpx.Client,
+        url: str,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+        provider: ResolvedProvider,
+    ) -> tuple[int, str, dict[str, Any] | None]:
+        """Execute an OpenAI-compatible SSE streaming completion and reassemble normalized data."""
+        stream_payload = {
+            **payload,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        with client.stream("POST", url, headers=headers, json=stream_payload) as resp:
+            if resp.status_code == 400:
+                err_bytes = resp.read()
+                err_txt = err_bytes.decode("utf-8", errors="replace")
+                if "stream_options" in err_txt.lower():
+                    fallback_payload = {**payload, "stream": True}
+                    with client.stream("POST", url, headers=headers, json=fallback_payload) as resp2:
+                        return LlmAdapter._consume_openai_sse(resp2, provider)
+                return resp.status_code, err_txt, None
+            return LlmAdapter._consume_openai_sse(resp, provider)
+
+    @staticmethod
+    def _consume_openai_sse(
+        resp: httpx.Response,
+        provider: ResolvedProvider,
+    ) -> tuple[int, str, dict[str, Any] | None]:
+        if resp.status_code >= 400:
+            err_txt = resp.read().decode("utf-8", errors="replace")
+            return resp.status_code, err_txt, None
+        ctype = (resp.headers.get("content-type") or "").lower()
+        if "application/json" in ctype and "text/event-stream" not in ctype:
+            raw_json = resp.read().decode("utf-8", errors="replace")
+            return resp.status_code, raw_json, json.loads(raw_json)
+        raw_id: str | None = None
+        model_seen: str | None = None
+        finish_reason: str | None = None
+        usage: dict[str, Any] = {}
+        content_parts: list[str] = []
+        reason_parts: list[str] = []
+        for line in resp.iter_lines():
+            if not line or not line.startswith("data:"):
+                continue
+            chunk_str = line[5:].strip()
+            if not chunk_str or chunk_str == "[DONE]":
+                if chunk_str == "[DONE]":
+                    break
+                continue
+            chunk = json.loads(chunk_str)
+            if not isinstance(chunk, dict):
+                continue
+            raw_id = str(chunk.get("id")) if chunk.get("id") else raw_id
+            if chunk.get("model"):
+                model_seen = str(chunk["model"])
+            if isinstance(chunk.get("usage"), dict):
+                usage = chunk["usage"]
+            choices = chunk.get("choices") or []
+            if choices and isinstance(choices[0], dict):
+                ch0 = choices[0]
+                if ch0.get("finish_reason"):
+                    finish_reason = str(ch0["finish_reason"])
+                delta = ch0.get("delta") or {}
+                if isinstance(delta, dict):
+                    if delta.get("content"):
+                        content_parts.append(str(delta["content"]))
+                    if delta.get("reasoning_content"):
+                        reason_parts.append(str(delta["reasoning_content"]))
+                    elif delta.get("reasoning"):
+                        reason_parts.append(str(delta["reasoning"]))
+        reassembled = {
+            "id": raw_id,
+            "model": model_seen or provider.model,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": "".join(content_parts),
+                        "reasoning_content": "".join(reason_parts),
+                    },
+                    "finish_reason": finish_reason,
+                }
+            ],
+            "usage": usage,
+        }
+        return resp.status_code, "", reassembled
 
     def _build_request(
         self,

@@ -1,29 +1,30 @@
 # EasyECO 工程变更报告 (COMMITTED)
 
-- **生成时间 (UTC)**：`2026-12-07T10:09:01.346771+00:00`
+- **生成时间 (UTC)**：`2026-12-08T10:11:17.264811+00:00`
 - **运行模式**：`strict_dfm=False` | `baseline_cache_hit=True` | `heal_rounds=1`
 - **变更指令**：将主控 MCU U1 (STM32G030F6P6, TSSOP-20) 的 I2C_SCL 与 I2C_SDA 信号从当前 I2C1 引脚 20 (PB3_PB4_PB5_PB6_I2C1_SCL) / 1 (PB7_PB8_I2C1_SDA) 重映射到备用硬件 I2C2 引脚 16 (PA11_PA9_I2C2_SCL) / 17 (PA12_PA10_I2C2_SDA)，保持旧引脚 20 与 1 悬空断开， 同步核对上拉电阻 R1/R2 及传感器 U3 仍归属 I2C_SDA/I2C_SCL 网络且同步 PCB 连线与 DRC 校验。 严禁改动已锁定的电源子电路 (J1, U2, C1, C2) 与 32.768kHz 晶振子电路 (Y1, C4, C5)。
 - **源工程 SHA-256**：`1dd8f21c9214e5727b6d5149be423197f300037fadd3e49d2e41ab99a32bb0c5` (源目录零篡改校验: `True`)
-- **输出工程 SHA-256**：`b0ff18415f19b808cd33e2decaad516d156bc0229b49790f51ebb72c23a61db1`
+- **输出工程 SHA-256**：`432b38a5a5e64f7b2d1700ccdb1f854ab64306bda86d4263ebf34d9f95a4e029`
 
 ## 一、模型规划遥测 (LLM Telemetry)
 
-- **Vendor**：`xiaomi`
+- **模型原厂 (Vendor)**：`xiaomi`
+- **接入通道 (Gateway)**：`direct`
 - **API 返回模型版本**：`mimo-v2.6-flash`
 - **JSON 修复轮次**：attempts=`1`, repaired=`False`
-- **Token 统计**：prompt=`5866`, completion=`805`, total=`6671`, latency=`16083 ms`
+- **Token 统计**：prompt=`5866`, completion=`773`, total=`6639`, latency=`21218 ms`
 
 ## 二、ECO 变更计划与执行明细
 
-- **Plan Summary**：Remap U1 I2C_SCL/I2C_SDA from I2C1 pins 20/1 to spare I2C2 pins 16/17, leaving old pins floating while R1/R2 pull-ups and U3 remain on the same nets, with locked power and crystal subcircuits untouched.
-- **Risk Assessment**：`MEDIUM`
+- **Plan Summary**：将 U1 的 I2C_SCL/I2C_SDA 从 I2C1 引脚 20/1 重映射到备用 I2C2 引脚 16/17，旧引脚悬空，R1/R2 上拉与 U3 传感器保持在原网络，锁定的电源与晶振子电路不动。
+- **Risk Assessment**：`LOW`
 
 | # | 操作类型 (Op) | 目标位号 | 核心参数摘要 |
 | :--- | :--- | :--- | :--- |
 | 1 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "20", "old_net": "I2C_SCL", "new_net": "", "removed_wires": ["6603cc497b2c355e"], "relabelled_wire": null, "created_wire": null, "pcb_pad_updated": true, "removed_old_pad_stubs": 4, "removed_old_vias": 0}` |
-| 2 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "16", "old_net": null, "new_net": "I2C_SCL", "removed_wires": [], "relabelled_wire": null, "created_wire": "2a8ec1061d0a4dd6", "pcb_pad_updated": true, "removed_old_pad_stubs": 0, "removed_old_vias": 0}` |
+| 2 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "16", "old_net": null, "new_net": "I2C_SCL", "removed_wires": [], "relabelled_wire": null, "created_wire": "a4989132a5804358", "pcb_pad_updated": true, "removed_old_pad_stubs": 0, "removed_old_vias": 0}` |
 | 3 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "1", "old_net": "I2C_SDA", "new_net": "", "removed_wires": ["4ad9bdf1622ba6a1"], "relabelled_wire": null, "created_wire": null, "pcb_pad_updated": true, "removed_old_pad_stubs": 4, "removed_old_vias": 1}` |
-| 4 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "17", "old_net": null, "new_net": "I2C_SDA", "removed_wires": [], "relabelled_wire": null, "created_wire": "defb6ff55a2a4bcc", "pcb_pad_updated": true, "removed_old_pad_stubs": 0, "removed_old_vias": 0}` |
+| 4 | `REMAP_PIN_NET` | `U1` | `{"pin_number": "17", "old_net": null, "new_net": "I2C_SDA", "removed_wires": [], "relabelled_wire": null, "created_wire": "c6e29c7cd3494520", "pcb_pad_updated": true, "removed_old_pad_stubs": 0, "removed_old_vias": 0}` |
 
 ## 三、安全门禁、网络拓扑 Diff 与约束不变性校验
 

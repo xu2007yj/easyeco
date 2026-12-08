@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T10:11:29.964994+00:00",
+  "generated_at": "2026-12-08T10:13:51.606057+00:00",
   "status": "COMMITTED",
   "block_source": null,
   "safety_rules_triggered": [],
@@ -9,7 +9,7 @@
   "heal_history": [
     {
       "round": 1,
-      "plan_summary": "Strict-DFM cleanup of uart_dfm_case3: normalize R1 to 4.7k, C2 to 100nF, upgrade R2 from R0203 to R0603 10k with full JLCPCB BOM attributes, and add a 100nF C0603 decoupling cap C3 between U1's 3V3 and GND while keeping J1/U1 positions locked.",
+      "plan_summary": "Strict-DFM cleanup: normalize R1 to 4.7k (C23162), C2 to 100nF (C1525), upgrade R2 from R0203 0201 to R0603 10k (C25804), add 100nF C0603 decoupling cap C3 (C14663) on U1's 3V3/GND rails, and lock J1/U1 positions and pin nets.",
       "operations": [
         {
           "op": "REPLACE_COMPONENT",
@@ -29,7 +29,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 4.85k is non-E24 and missing part number; normalize to E24 4.7k UNI-ROYAL 0603WAF4701T5E / C23162, keeping existing R0603 footprint and position"
+          "reasoning": "Non-standard 4.85k is not an E24 preferred value and lacks a part number; normalize to E24 4.7k with verified LCSC C23162 while keeping the existing R0603 footprint and PCB position."
         },
         {
           "op": "REPLACE_COMPONENT",
@@ -49,7 +49,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 99nF is non-standard and missing part number; normalize to 100nF Samsung CL05B104KO5NNNC / C1525, retaining the existing C0402 footprint (already >=0402, no upgrade required) and position"
+          "reasoning": "99nF is non-standard and missing BOM data; normalize to E24 100nF using verified 0402 part C1525 (Samsung CL05B104KO5NNNC), keeping the existing C0402 footprint and position."
         },
         {
           "op": "REPLACE_COMPONENT",
@@ -69,7 +69,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: 10.3k is non-E24 and R0201 is hard to assemble; upgrade footprint to project-standard R0603 with E24 10k UNI-ROYAL 0603WAF1002T5E / C25804 per instruction"
+          "reasoning": "Strict-DFM mode: 10.3k is non-E24 and R0201 is hard to assemble, so normalize to 10k and upgrade footprint explicitly from R0201 to the project's existing R0603 with verified part C25804."
         },
         {
           "op": "ADD_PASSIVE_ON_NET",
@@ -87,7 +87,7 @@
             "Supplier": "LCSC",
             "Add into BOM": "yes"
           },
-          "reasoning": "strict_dfm: U1's 3V3 output rail lacks a local bypass cap; add C3 100nF C0603 (YAGEO CC0603KRX7R9BB104 / C14663) between 3V3 and GND at U1, explicitly avoiding C19702 which is 10uF"
+          "reasoning": "U1's 3V3 output rail lacks local high-frequency bypass in strict-DFM mode; add 100nF C0603 decoupling capacitor C3 between 3V3 and GND using verified LCSC C14663 (not 10uF C19702)."
         }
       ],
       "pre_safety_passed": true,
@@ -98,7 +98,7 @@
     }
   ],
   "source_sha256": "bd27fc24df400ac993ec5389a18503ca250c98bec62a0a4d0f763965d3df0bd3",
-  "output_sha256": "f012ca1ff06a0aac5aea920165654a0761e19c93bbceffcc2d3c69769e821939",
+  "output_sha256": "c218d28ab7f4c1cd9c1c2a988249cdf8c1cecb9b5e45509e99c07ed2d6e36530",
   "source_intact": true,
   "component_diffs": {
     "C2": {
@@ -404,7 +404,7 @@
     "new_error_count": 0,
     "strict_format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -429,7 +429,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -463,7 +463,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/pcb/PCB1.epcb2",
         "lenient": false,
         "ok": false,
         "error_count": 5,
@@ -565,7 +565,7 @@
     ],
     "format_results": [
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/sch/Schematic1/Schematic1.ecfg",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/sch/Schematic1/Schematic1.ecfg",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -590,7 +590,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/sch/Schematic1/P1.esch2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/sch/Schematic1/P1.esch2",
         "lenient": false,
         "ok": true,
         "error_count": 0,
@@ -624,7 +624,7 @@
         ]
       },
       {
-        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_6xhvy16t/work/pcb/PCB1.epcb2",
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_gttse12v/work/pcb/PCB1.epcb2",
         "lenient": true,
         "ok": true,
         "error_count": 0,
@@ -765,7 +765,7 @@
               "name": "R2($1I7)"
             },
             {
-              "primitiveId": "745db99aaf7141a3",
+              "primitiveId": "6ee318a3dde4421d",
               "sheet": "3d691ceacff111e9",
               "name": "C3($1I8)"
             }

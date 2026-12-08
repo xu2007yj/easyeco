@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EasyECO Visual Diff Report — COMMITTED</title>
+<style>
+  :root {
+    --bg: #070d19; --card: #0f172a; --card2: #111c33; --border: #23324d;
+    --text: #e2e8f0; --muted: #94a3b8; --ok: #10b981; --danger: #f43f5e;
+    --warn: #f59e0b; --accent: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header {
+    background: linear-gradient(135deg, #0f172a, #172542);
+    border: 1px solid var(--border); border-radius: 16px; padding: 22px 26px; margin-bottom: 18px;
+  }
+  .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .badge { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12.5px; }
+  .badge-ok { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid #10b981; }
+  .badge-danger { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid #f43f5e; }
+  .badge-warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid #f59e0b; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.ok { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+  .pill.err { background: rgba(244,63,94,0.15); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
+  .pill.warn { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+  .muted-pill { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+  .instr { margin-top: 10px; padding: 10px 14px; background: rgba(2,6,23,0.45); border-radius: 10px; border: 1px solid #1e293b; font-size: 14px; }
+  .hash-bar { margin-top: 10px; font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; word-break: break-all; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
+  .panel h2 { margin: 0 0 12px 0; font-size: 16px; color: #f1f5f9; border-bottom: 1px solid #1e293b; padding-bottom: 8px; }
+  .eco-svg { width: 100%; height: auto; display: block; }
+  .alert-box { background: rgba(244,63,94,0.10); border: 1px solid #f43f5e; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; color: #fecdd3; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; font-weight: 600; background: rgba(15,23,42,0.7); }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: rgba(30,41,59,0.75); padding: 1px 5px; border-radius: 4px; }
+  .diff-del { color: #fda4af; background: rgba(244,63,94,0.14); padding: 1px 5px; border-radius: 4px; text-decoration: line-through; }
+  .diff-add { color: #6ee7b7; background: rgba(16,185,129,0.14); padding: 1px 5px; border-radius: 4px; font-weight: 600; }
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .sub-card { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .sub-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: var(--muted); white-space: pre-wrap; }
+  .muted { color: var(--muted); text-align: center; padding: 14px; }
+  details { margin-top: 10px; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 14px; background: #0b1324; }
+  summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: 13.5px; }
+  pre { margin: 10px 0 0 0; overflow-x: auto; font-size: 11.5px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="top-row">
+      <h1>EasyECO 受控工程变更可视化报告 (Offline Visual Diff)</h1>
+      <div class="badges">
+        <span class="badge badge-ok">COMMITTED</span>
+        <span class="pill muted-pill">DEFAULT</span>
+        <span class="pill ok">BASELINE CACHE HIT</span>
+      </div>
+    </div>
+    <div class="instr"><b>变更指令：</b>将电源回路中的 LDO U2 从 RT9193-33GB (LCSC: C11548) 替换为 Pin-to-Pin 国产替代型号 ME6211C33M5G-N（Manufacturer: Microne，Manufacturer Part: ME6211C33M5G-N， Supplier Part / LCSC: C82942，Value: 3.3V/500mA）。 必须同步更新原理图属性、PCB 属性与 BOM 料号字段，严格锁定 U2 原 PCB 坐标 (Δx = 0, Δy = 0) 及附近两个 GND 散热过孔不被修改，完成后通过 lceda-pro format validate 与 SCH/PCB DRC。</div>
+    <div class="hash-bar">
+      UTC=2026-12-08T10:39:09.292060+00:00 | 源工程 SHA-256=1bb3d2c0c793d4507174346585d67afb05d88d534eb560d79ed269085895bb05 (零篡改=True) | 输出工程 SHA-256=e644f3632a355275a559cd71bdfaec77335cc843a9b229d163e67c170346777e
+    </div>
+  </header>
+
+  
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">闭环自修复轮次</div>
+      <div class="kpi-val">1 / 3</div>
+      <div class="kpi-sub">JSON Repairs: 1</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">模型原厂与接入成本</div>
+      <div class="kpi-val">minimax/MiniMax-M2.5</div>
+      <div class="kpi-sub">Gateway: wasu | Tokens: 4315 | Latency: 20866 ms</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">锁定器件位移漂移</div>
+      <div class="kpi-val">&Delta;max = 0 mil</div>
+      <div class="kpi-sub">锁定检查数: 1 个位号</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">官方 CLI 网表一致</div>
+      <div class="kpi-val">4 / 4</div>
+      <div class="kpi-sub">mismatch = 0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">SCH_Drc 增量对比</div>
+      <div class="kpi-val">-0 / +0</div>
+      <div class="kpi-sub">保留=5 | err=0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">执行计划操作数</div>
+      <div class="kpi-val">1 ops</div>
+      <div class="kpi-sub">Risk: LOW</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>一、PCB / 电路拓扑变更空间可视化高亮图 (Inline SVG)</h2>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" class="eco-svg" role="img" aria-label="EasyECO PCB/Circuit Visual Diff">
+<defs>
+  <pattern id="grid24" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#18253a" stroke-width="1"/>
+  </pattern>
+</defs>
+<rect width="920" height="460" rx="14" fill="#09101d" stroke="#22324c" stroke-width="1.5"/>
+<rect x="18" y="40" width="884" height="374" rx="10" fill="url(#grid24)" stroke="#1e2d45"/>
+<text x="24" y="26" fill="#e2e8f0" font-size="13" font-weight="600">PCB / 拓扑空间变更映射视图 (高亮变更器件、新旧焊盘映射与锁定保护区域)</text>
+<g class="pcb-comp" data-refdes="C1"><title>C1 | Val=10uF | MPN=CL10A106KP8NNNC | LCSC=C19702 | FP=C0603 | PCB=(320.0, 300.0, 0deg, TOP)</title><rect x="269.4" y="242.6" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="287.4" y="257.1" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">C1</text>
+</g>
+<g class="pcb-comp" data-refdes="C2"><title>C2 | Val=10uF | MPN=CL10A106KP8NNNC | LCSC=C19702 | FP=C0603 | PCB=(760.0, 340.0, 0deg, TOP)</title><rect x="832.0" y="293.7" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="850.0" y="308.2" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">C2</text>
+</g>
+<g class="pcb-comp" data-refdes="C3"><title>C3 | Val=10nF | MPN=CC0402KRX7R9BB103 | LCSC=C15195 | FP=C0402 | PCB=(680.0, 220.0, 0deg, TOP)</title><rect x="729.7" y="140.3" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="747.7" y="154.8" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">C3</text>
+</g>
+<g class="pcb-comp" data-refdes="J1"><title>J1 | Val=5V_IN | MPN=B2B-XH-A | LCSC=C157986 | FP=HDR_2P | PCB=(150.0, 300.0, 0deg, TOP)</title><rect x="52.0" y="242.6" width="36" height="22" rx="5" fill="#131f33" stroke="#475569" stroke-width="1.8"/><text x="70.0" y="257.1" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">J1</text>
+</g>
+<g class="pcb-comp" data-refdes="U2"><title>U2 | Val=3.3V/500mA | MPN=ME6211C33M5G-N | LCSC=C82942 | FP=SOT-23-5 | PCB=(520.0, 300.0, 0deg, TOP)</title><rect x="525.1" y="242.6" width="36" height="22" rx="5" fill="#0b2e26" stroke="#10b981" stroke-width="1.8"/><text x="543.1" y="257.1" text-anchor="middle" fill="#a7f3d0" font-size="10.5" font-weight="700">U2</text>
+<text x="543.1" y="275.6" text-anchor="middle" fill="#10b981" font-size="8.5" font-weight="600">ECO+LOCK</text>
+</g>
+<g font-size="11" fill="#cbd5e1"><circle cx="34" cy="436" r="5" fill="#10b981"/><text x="45" y="440">变更器件/新连网焊盘</text><circle cx="190" cy="436" r="5" fill="#f43f5e"/><text x="201" y="440">已断开旧引脚/去线</text><circle cx="336" cy="436" r="5" fill="#f59e0b"/><text x="347" y="440">锁定/受保护子电路 (Δx=0, Δy=0)</text><circle cx="566" cy="436" r="5" fill="#38bdf8"/><text x="577" y="440">新增器件</text><circle cx="660" cy="436" r="5" fill="#475569"/><text x="671" y="440">未变更器件</text></g>
+</svg>
+  </section>
+
+  <section class="panel">
+    <h2>二、原理图 / 网络 / PCB / BOM 三端高亮 Diff 对比</h2>
+    <h3>2.1 器件属性与封装变更 (SCH / Attributes Diff)</h3>
+    <table>
+      <thead><tr><th>位号</th><th>封装对照</th><th>属性与引脚变更明细</th></tr></thead>
+      <tbody><tr><td><code>U2</code></td><td><code>SOT-23-5</code> &rarr; <code>SOT-23-5</code></td><td><div><b>value:</b> <span class="diff-del">3.3V/300mA</span> &rarr; <span class="diff-add">3.3V/500mA</span></div><div><b>mpn:</b> <span class="diff-del">RT9193-33GB</span> &rarr; <span class="diff-add">ME6211C33M5G-N</span></div><div><b>manufacturer:</b> <span class="diff-del">Richtek</span> &rarr; <span class="diff-add">Microne</span></div><div><b>lcsc_part:</b> <span class="diff-del">C11548</span> &rarr; <span class="diff-add">C82942</span></div></td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.2 引脚网络重映射变更 (Net Topology Diff)</h3>
+    <table>
+      <thead><tr><th>网络名</th><th>断开旧引脚</th><th>新连入引脚</th><th>完整拓扑对照</th></tr></thead>
+      <tbody><tr><td colspan="4" class="muted">本次未发生引脚网络重映射变更</td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.3 PCB 坐标锁定与铜皮清理明细 (PCB Diff)</h3>
+    <table>
+      <thead><tr><th>检查对象</th><th>坐标 / 铜皮变化</th><th>判定</th></tr></thead>
+      <tbody><tr><td><code>U2</code></td><td>&Delta;x=0.0, &Delta;y=0.0, &Delta;angle=0.0</td><td><span class="pill ok">LOCKED OK</span></td></tr><tr><td><code>PCB_COPPER</code></td><td>removed_old_pad_stubs=0, removed_old_vias=0, reroute_cleared_copper=0</td><td><span class="pill ok">CLEAN</span></td></tr></tbody>
+    </table>
+
+    <h3 style="margin-top:18px">2.4 官方 BOM 导出抽样 (BOM Diff / Output)</h3>
+    <table>
+      <thead><tr><th>Designator</th><th>Qty</th><th>Value</th><th>Footprint</th><th>Manufacturer Part</th><th>LCSC Part</th></tr></thead>
+      <tbody><tr><td><code>C1,C2</code></td><td>2</td><td>10uF</td><td><code>C0603</code></td><td>CL10A106KP8NNNC</td><td><code>C19702</code></td></tr><tr><td><code>C3</code></td><td>1</td><td>10nF</td><td><code>C0402</code></td><td>CC0402KRX7R9BB103</td><td><code>C15195</code></td></tr><tr><td><code>J1</code></td><td>1</td><td>5V_IN</td><td><code>HDR_2P</code></td><td>B2B-XH-A</td><td><code>C157986</code></td></tr><tr><td><code>U2</code></td><td>1</td><td>3.3V/500mA</td><td><code>SOT-23-5</code></td><td>ME6211C33M5G-N</td><td><code>C82942</code></td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>三、受保护子电路哈希不变性与自修复状态机轨迹</h2>
+    <div class="sub-grid"><div class="sub-card muted">未指定额外锁定子电路</div></div>
+    <h3 style="margin-top:16px">3.1 闭环自修复轮次记录 (Self-Heal Rounds)</h3>
+    <table>
+      <thead><tr><th>轮次</th><th>快照状态</th><th>方案摘要</th><th>CLI 核验</th><th>诊断错误信息</th></tr></thead>
+      <tbody><tr><td>#1</td><td>Initial</td><td>Replace LDO U2 from RT9193-33GB to ME6211C33M5G-N (pin-to-pin compatible), updating BOM attributes while preserving PCB position</td><td><span class="pill ok">PASS</span></td><td><code>None</code></td></tr></tbody>
+    </table>
+    <details>
+      <summary>展开官方 CLI 网表交叉核验 (SCH_NETLIST &harr; PCB_NETLIST)</summary>
+      <table style="margin-top:10px">
+        <thead><tr><th>网络</th><th>SCH_NETLIST 节点</th><th>PCB_NETLIST 节点</th><th>核验状态</th></tr></thead>
+        <tbody><tr><td><code>3V3</code></td><td><code>C2.1, U2.5</code></td><td><code>C2.1, U2.5</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>GND</code></td><td><code>C1.2, C2.2, C3.2, J1.2, U2.2</code></td><td><code>C1.2, C2.2, C3.2, J1.2, U2.2</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>LDO_BYP</code></td><td><code>C3.1, U2.4</code></td><td><code>C3.1, U2.4</code></td><td><span class="pill ok">一致</span></td></tr><tr><td><code>VIN</code></td><td><code>C1.1, J1.1, U2.1, U2.3</code></td><td><code>C1.1, J1.1, U2.1, U2.3</code></td><td><span class="pill ok">一致</span></td></tr></tbody>
+      </table>
+    </details>
+    <details>
+      <summary>展开状态机执行 Trace JSON 明细 (8 steps)</summary>
+      <pre>[
+  {
+    &quot;state&quot;: &quot;INIT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:07.521433+00:00&quot;,
+    &quot;detail&quot;: &quot;Loading project from src_project&quot;
+  },
+  {
+    &quot;state&quot;: &quot;ANALYZE&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:07.559396+00:00&quot;,
+    &quot;detail&quot;: &quot;Building deterministic hardware topology graph&quot;
+  },
+  {
+    &quot;state&quot;: &quot;BASELINE_CACHE_HIT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:09.624985+00:00&quot;,
+    &quot;detail&quot;: &quot;Reused baseline verification cache for sha256=1bb3d2c0c793&quot;
+  },
+  {
+    &quot;state&quot;: &quot;PLAN&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:30.494418+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 vendor=minimax gateway=wasu model=MiniMax-M2.5 ops=1&quot;
+  },
+  {
+    &quot;state&quot;: &quot;SAFETY_GATE&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:30.494418+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 PRE_PATCH checks&quot;
+  },
+  {
+    &quot;state&quot;: &quot;PATCH&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:30.494418+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 applying EcoPlan on snapshot&quot;
+  },
+  {
+    &quot;state&quot;: &quot;VERIFY&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:38:43.417999+00:00&quot;,
+    &quot;detail&quot;: &quot;round=1/3 running JLCEDA Pro CLI checks&quot;
+  },
+  {
+    &quot;state&quot;: &quot;COMMIT_AND_REPORT&quot;,
+    &quot;timestamp&quot;: &quot;2026-12-08T10:39:09.292060+00:00&quot;,
+    &quot;detail&quot;: &quot;Committed output to out_project&quot;
+  }
+]</pre>
+    </details>
+  </section>
+</div>
+</body>
+</html>
