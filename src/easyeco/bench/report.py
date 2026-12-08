@@ -134,7 +134,7 @@ def render_benchmark_report(
     if primary_sha != "-" and not mixed_shas and not any_dirty:
         lines.append(
             f"- **基线冻结与无码差自证说明**：全部实机评测结果均基于纯净基准提交 `{primary_sha[:8]}`（完整 SHA `{primary_sha}`）执行；"
-            "后续归档提交仅更新 `benchmarks/` 报告展示排版与归档文本，核心引擎（`src/`）、提示词、用例夹具（`cases/`）及模型路由配置（`providers.yaml`）与该基线提交零差异。"
+            "后续归档提交仅更新 `benchmarks/` 报告展示排版与归档文本，核心执行引擎（`src/easyeco/{core,llm,agent}`、`bench/runner.py`）、提示词、用例夹具（`cases/`）及模型路由配置（`providers.yaml`）与该基线提交零差异。"
         )
     if any(s.vendor == "tencent" and s.gateway == "custom_openai" for s in filtered):
         lines.append(

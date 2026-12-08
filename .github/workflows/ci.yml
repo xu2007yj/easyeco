@@ -1,0 +1,66 @@
+name: EasyECO Offline CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  offline-ci:
+    name: Offline Unit Tests & Hygiene Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv & Python 3.11
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.11"
+
+      - name: Install dependencies (frozen lockfile)
+        run: uv sync --locked
+
+      - name: Run offline unit test suite (coverage >= 80%)
+        env:
+          COLUMNS: "160"
+          NO_COLOR: "1"
+          TERM: "dumb"
+        run: uv run pytest -m "not live_cli and not live_llm" --cov=src/easyeco --cov-fail-under=80
+
+      - name: Verify zero secret leaks & offline docs/SVG integrity
+        run: |
+          uv run python - <<'PY'
+          import pathlib, re, subprocess, xml.etree.ElementTree as ET
+
+          # 1. .env must never be tracked
+          tracked_env = subprocess.check_output(["git", "ls-files", ".env"], text=True).strip()
+          assert not tracked_env, f".env must not be tracked: {tracked_env}"
+
+          # 2. Scan tracked files for API key shapes or disallowed private gateway references
+          tracked_files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          secret_pat = re.compile(r"sk-[A-Za-z0-9]{20,}")
+          for rel in tracked_files:
+              p = pathlib.Path(rel)
+              if not p.is_file() or p.suffix in {".png", ".jpg", ".webp", ".pyc"}:
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              assert not secret_pat.search(txt), f"Potential API key literal in {rel}"
+              disallowed = "yang" + "space"
+              assert disallowed not in txt.lower(), f"Private domain leak in {rel}"
+              assert "\ufffd" not in txt, f"Replacement character mojibake in {rel}"
+
+          # 3. Validate offline SVGs & zero-CDN GitHub Pages index.html
+          svgs = sorted(pathlib.Path("docs/assets").glob("*.svg"))
+          assert len(svgs) >= 3, f"Expected >= 3 SVG assets in docs/assets/, found {len(svgs)}"
+          for sp in svgs:
+              ET.fromstring(sp.read_bytes())
+
+          idx = pathlib.Path("docs/index.html").read_text(encoding="utf-8")
+          assert not re.search(r"https?://(?:cdn|fonts\.googleapis|unpkg|jsdelivr)", idx, re.I), "External CDN URL found in docs/index.html"
+          assert not re.search(r"<script[^>]+src=|<link[^>]+href=['\"]https?://", idx, re.I), "External script/stylesheet found in docs/index.html"
+          print(f"Hygiene OK: {len(tracked_files)} tracked files, {len(svgs)} valid SVGs, zero leaks, zero CDN.")
+          PY
