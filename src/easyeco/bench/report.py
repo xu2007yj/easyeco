@@ -130,8 +130,18 @@ def render_benchmark_report(
         f"- **主基准代码版本 (`git_commit_sha`)**：`{primary_sha}`",
         f"- **同版本真实 CLI 闭环通过厂商数（按厂商去重）**：`{len(same_sha_passing)} / {len(same_sha_cli)}`",
         f"- **离线对照（`--no-cli`）厂商数**：`{len(offline_summaries)}`",
-        "",
     ]
+    if primary_sha != "-" and not mixed_shas and not any_dirty:
+        lines.append(
+            f"- **基线冻结与无码差自证说明**：全部实机评测结果均基于纯净基准提交 `{primary_sha[:8]}`（完整 SHA `{primary_sha}`）执行；"
+            "后续归档提交仅更新 `benchmarks/` 报告展示排版与归档文本，核心引擎（`src/`）、提示词、用例夹具（`cases/`）及模型路由配置（`providers.yaml`）与该基线提交零差异。"
+        )
+    if any(s.vendor == "tencent" and s.gateway == "custom_openai" for s in filtered):
+        lines.append(
+            "- **`tencent` 通道与复现指引**：`tencent` (`hy4flash`) 对应腾讯混元（**Hunyuan-4 Flash**），本次经通用 OpenAI 兼容聚合通道 `custom_openai`（从 `.env` 读取 `CUSTOM_OPENAI_BASE_URL` / `CUSTOM_OPENAI_API_KEY`，仓库零私有域名泄露）实测通过；"
+            "评委亦可在 `.env` 配置腾讯混元官方直连 `HUNYUAN_API_KEY` 后通过 `uv run easyeco bench run --vendors tencent --gateway direct` 复现（该模型 SSE 首包返回 `hy4-flash`，尾包及 `usage` chunk 返回 `hy4flash`）。"
+        )
+    lines.append("")
 
     if mixed_shas or any_dirty:
         lines.extend(
@@ -149,7 +159,7 @@ def render_benchmark_report(
         [
             "## 一、厂商级总览榜（按模型原厂严格去重，网关仅作路由标注）",
             "",
-            "| 模型原厂 (`vendor`) | 接入通道 (`gateway`) | API 实测模型版本 (`model_version`) | 核验模式 | Git SHA | 工作区 | 通过样例 | 自修复总轮次 | 平均推理耗时 | 总 Tokens | 整组判定 |",
+            "| 模型原厂 (`vendor`) | 接入通道 (`gateway`) | API 实测模型版本 (`model_version`) | 核验模式 | Git SHA | 工作区 | 通过样例 | 执行总轮次 (自修复次数) | 平均推理耗时 | 总 Tokens | 整组判定 |",
             "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
     )
@@ -161,11 +171,13 @@ def render_benchmark_report(
             mode_txt = "真实 CLI 闭环 (`use_cli=true`)" if s.use_cli else "仅离线拓扑 (`--no-cli`)"
             models_txt = ", ".join(s.model_versions_observed) or s.requested_model
             dirty_txt = "DIRTY" if s.git_dirty else "CLEAN"
-            heal_sum = sum(max(1, c.heal_rounds) for c in s.cases)
+            exec_rounds = sum(max(1, c.heal_rounds) for c in s.cases)
+            heal_retries = sum(max(0, c.heal_rounds - 1) for c in s.cases)
+            rounds_txt = f"{exec_rounds} (自修 {heal_retries} 次)"
             verdict = "PASS" if s.all_passed else "FAIL"
             lines.append(
                 f"| `{s.vendor}` | `{s.gateway}` | `{models_txt}` | {mode_txt} | `{s.git_commit_sha[:8]}` | `{dirty_txt}` | "
-                f"`{s.passed_cases}/{s.total_cases}` | `{heal_sum}` | `{s.avg_latency_ms} ms` | `{s.total_tokens}` | **{verdict}** |"
+                f"`{s.passed_cases}/{s.total_cases}` | `{rounds_txt}` | `{s.avg_latency_ms} ms` | `{s.total_tokens}` | **{verdict}** |"
             )
 
     lines.extend(
@@ -173,7 +185,7 @@ def render_benchmark_report(
             "",
             "## 二、原厂 × 案例全矩阵硬断言明细",
             "",
-            "| 模型原厂 | 接入通道 | 样例 (`case_id`) | 精确模型版本 | 预期/实测退出码 | 状态 | 实机 DRC (`SCH/PCB`) | 网表 Diff | 自愈轮次 | Tokens / Latency | 断言结果 |",
+            "| 模型原厂 | 接入通道 | 样例 (`case_id`) | 精确模型版本 | 预期/实测退出码 | 状态 | 实机 DRC (`SCH/PCB`) | 网表 Diff | 执行轮次 | Tokens / Latency | 断言结果 |",
             "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
     )

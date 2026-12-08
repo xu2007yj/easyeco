@@ -221,6 +221,9 @@ def test_bench_runner_full_matrix_assertions_resume_and_secret_scrubbing(
     assert "仅有离线" in md or "仅离线拓扑" in md
     assert "mimo-v2.6-flash-bench-ver" in md
     assert "case3_dfm_strict" in md
+    assert "执行总轮次 (自修复次数)" in md
+    assert "7 (自修 0 次)" in md
+    assert "基线冻结与无码差自证说明" in md
     assert fake_secret not in md
 
 
@@ -576,3 +579,106 @@ def test_bench_runner_tencent_custom_openai_and_url_host_scrubbing(
     (bad_gw_dir / "summary.json").write_text(bad_gw.model_dump_json(indent=2), encoding="utf-8")
     loaded = load_vendor_summaries(results_dir, registry=reg)
     assert [s.vendor for s in loaded] == ["tencent"]
+
+
+def test_bench_report_renders_exec_rounds_vs_heal_retries_and_tencent_repro_note() -> None:
+    from easyeco.bench.models import BenchCaseResult
+
+    sha = "fb94e836b34de26a013c2b1883da580ab58f72fd"
+    s_moon = VendorBenchSummary(
+        vendor="moonshot",
+        gateway="wasu",
+        requested_model="kimi-k2.6",
+        model_versions_observed=["kimi-k2.6"],
+        git_commit_sha=sha,
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-08T10:36:00+00:00",
+        total_cases=2,
+        passed_cases=2,
+        all_passed=True,
+        cases=[
+            BenchCaseResult(
+                case_id="case1_ldo_replace",
+                title="c1",
+                category="normal",
+                vendor="moonshot",
+                gateway="wasu",
+                requested_model="kimi-k2.6",
+                model_version="kimi-k2.6",
+                git_commit_sha=sha,
+                git_dirty=False,
+                use_cli=True,
+                strict_dfm=False,
+                expected_exit_code=0,
+                actual_exit_code=0,
+                passed=True,
+                assertion_passed=True,
+                status="COMMITTED",
+                heal_rounds=1,
+                repro_command="uv run easyeco run --vendor moonshot",
+            ),
+            BenchCaseResult(
+                case_id="case2_i2c_remap",
+                title="c2",
+                category="normal",
+                vendor="moonshot",
+                gateway="wasu",
+                requested_model="kimi-k2.6",
+                model_version="kimi-k2.6",
+                git_commit_sha=sha,
+                git_dirty=False,
+                use_cli=True,
+                strict_dfm=False,
+                expected_exit_code=0,
+                actual_exit_code=0,
+                passed=True,
+                assertion_passed=True,
+                status="COMMITTED",
+                heal_rounds=2,
+                repro_command="uv run easyeco run --vendor moonshot",
+            ),
+        ],
+    )
+    s_ten = VendorBenchSummary(
+        vendor="tencent",
+        gateway="custom_openai",
+        requested_model="hy4flash",
+        model_versions_observed=["hy4flash"],
+        git_commit_sha=sha,
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-08T10:05:00+00:00",
+        total_cases=1,
+        passed_cases=1,
+        all_passed=True,
+        cases=[
+            BenchCaseResult(
+                case_id="case1_ldo_replace",
+                title="c1",
+                category="normal",
+                vendor="tencent",
+                gateway="custom_openai",
+                requested_model="hy4flash",
+                model_version="hy4flash",
+                git_commit_sha=sha,
+                git_dirty=False,
+                use_cli=True,
+                strict_dfm=False,
+                expected_exit_code=0,
+                actual_exit_code=0,
+                passed=True,
+                assertion_passed=True,
+                status="COMMITTED",
+                heal_rounds=1,
+                repro_command="uv run easyeco run --vendor tencent --gateway custom_openai",
+            ),
+        ],
+    )
+    md = render_benchmark_report([s_moon, s_ten])
+    assert "执行总轮次 (自修复次数)" in md
+    assert "`3 (自修 1 次)`" in md
+    assert "`1 (自修 0 次)`" in md
+    assert "基线冻结与无码差自证说明" in md
+    assert "HUNYUAN_API_KEY" in md
+    assert "--gateway direct" in md
