@@ -513,3 +513,66 @@ def test_bench_report_dedup_same_vendor_across_direct_and_wasu_gateways(tmp_path
 
     md = render_benchmark_report(loaded)
     assert "同版本真实 CLI 闭环通过厂商数（按厂商去重）**：`1 / 1`" in md
+
+
+def test_bench_runner_tencent_custom_openai_and_url_host_scrubbing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    reg = ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml")
+    for env_name in reg.all_known_api_key_envs():
+        monkeypatch.setenv(env_name, "")
+    secret_url = "https://private-relay.example.invalid/v1"
+    secret_key = "sk-custom-openai-secret-999"
+    monkeypatch.setenv("CUSTOM_OPENAI_BASE_URL", secret_url)
+    monkeypatch.setenv("CUSTOM_OPENAI_API_KEY", secret_key)
+    monkeypatch.setattr("easyeco.bench.runner.detect_git_state", lambda _r: ("1234abcd5678ef00", False, []))
+
+    def err_handler(_req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"Failed connecting to {secret_url}/chat/completions with {secret_key}")
+
+    adapter = LlmAdapter(client=httpx.Client(transport=httpx.MockTransport(err_handler)), max_transport_retries=0)
+    bench = BenchmarkRunner(repo_root=REPO_ROOT, registry=reg, adapter=adapter)
+    c1_spec = [s for s in get_default_bench_cases(REPO_ROOT) if s.case_id == "case1_ldo_replace"]
+    results_dir = tmp_path / "custom_res"
+
+    summary = bench.run_vendor(
+        "tencent",
+        gateway="auto",
+        results_dir=results_dir,
+        cases=c1_spec,
+        use_cli=False,
+        resume=False,
+    )
+    assert summary.vendor == "tencent"
+    assert summary.gateway == "custom_openai"
+    assert summary.requested_model == "hy4flash"
+    assert summary.all_passed is False
+
+    # Ensure neither the secret key nor private CUSTOM_OPENAI_BASE_URL host leaks on disk
+    for artifact in results_dir.rglob("*"):
+        if artifact.is_file():
+            raw = artifact.read_text(encoding="utf-8", errors="ignore")
+            assert secret_key not in raw
+            assert "private-relay.example.invalid" not in raw
+
+    # Misfiled custom_openai folder must never inflate vendor count
+    bad_gw_dir = results_dir / "custom_openai"
+    bad_gw_dir.mkdir(parents=True)
+    bad_gw = VendorBenchSummary(
+        vendor="custom_openai",
+        gateway="custom_openai",
+        requested_model="hy4flash",
+        model_versions_observed=["hy4-flash"],
+        git_commit_sha="1234abcd5678ef00",
+        git_dirty=False,
+        use_cli=True,
+        generated_at="2026-12-08T00:00:00+00:00",
+        total_cases=1,
+        passed_cases=1,
+        all_passed=True,
+        cases=[],
+    )
+    (bad_gw_dir / "summary.json").write_text(bad_gw.model_dump_json(indent=2), encoding="utf-8")
+    loaded = load_vendor_summaries(results_dir, registry=reg)
+    assert [s.vendor for s in loaded] == ["tencent"]

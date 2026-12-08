@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import time
 from typing import Any, Callable, Sequence
+from urllib.parse import urlparse
 
 import yaml
 
@@ -223,6 +224,12 @@ def _collect_known_secrets(registry: ProviderRegistry) -> list[str]:
         val = os.environ.get(env_name, "").strip()
         if val and len(val) >= 6:
             secrets.append(val)
+    custom_url = os.environ.get("CUSTOM_OPENAI_BASE_URL", "").strip()
+    if custom_url:
+        secrets.append(custom_url)
+        host = urlparse(custom_url).hostname or ""
+        if host and len(host) >= 6:
+            secrets.append(host)
     return secrets
 
 

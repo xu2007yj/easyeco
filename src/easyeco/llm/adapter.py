@@ -33,7 +33,7 @@ _SECRET_MASK_RE = re.compile(
     re.IGNORECASE,
 )
 
-_GATEWAY_PRIORITY = ("direct", "wasu", "aliyun_bailian", "openrouter", "siliconflow")
+_GATEWAY_PRIORITY = ("direct", "wasu", "custom_openai", "aliyun_bailian", "openrouter", "siliconflow")
 DEFAULT_MAX_TOKENS = 4096
 
 
@@ -91,7 +91,7 @@ class GatewayConfig(BaseModel):
 
     gateway: str
     protocol: Literal["openai_compat", "anthropic", "gemini"] = "openai_compat"
-    base_url: str
+    base_url: str = ""
     base_url_env: str | None = None
     api_key_env: str
     chat_path: str = "/chat/completions"
@@ -272,18 +272,28 @@ class ProviderRegistry:
         url_env = route.base_url_env or (gw_cfg.base_url_env if gw_cfg else None)
         return api_env, url_env, gw_cfg
 
+    def _route_has_base_url(self, route_name: str, route: RouteConfig) -> bool:
+        _, url_env, gw_cfg = self._route_env_creds(route_name, route)
+        if route.base_url or (gw_cfg and gw_cfg.base_url):
+            return True
+        return bool(url_env and os.environ.get(url_env, "").strip())
+
     def _route_is_configured(self, route_name: str, route: RouteConfig) -> bool:
         api_env, _, _ = self._route_env_creds(route_name, route)
-        return bool(api_env and os.environ.get(api_env, "").strip())
+        return bool(api_env and os.environ.get(api_env, "").strip()) and self._route_has_base_url(
+            route_name, route
+        )
 
     def configured_gateways(self) -> list[str]:
         """Return configured gateway keys present in environment / `.env`."""
         load_dotenv_if_present()
-        return [
-            name
-            for name, cfg in sorted(self.gateways.items())
-            if cfg.api_key_env and os.environ.get(cfg.api_key_env, "").strip()
-        ]
+        out: list[str] = []
+        for name, cfg in sorted(self.gateways.items()):
+            has_key = bool(cfg.api_key_env and os.environ.get(cfg.api_key_env, "").strip())
+            has_url = bool(cfg.base_url or (cfg.base_url_env and os.environ.get(cfg.base_url_env, "").strip()))
+            if has_key and has_url:
+                out.append(name)
+        return out
 
     def configured_vendors(
         self,

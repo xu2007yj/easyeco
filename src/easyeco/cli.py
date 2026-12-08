@@ -175,7 +175,11 @@ def run(
     out: Path = typer.Option(..., "--out", "-o", help="Output directory for modified project."),
     report_dir: Optional[Path] = typer.Option(None, "--report-dir", help="Directory for ECO reports."),
     vendor: Optional[str] = typer.Option(None, "--vendor", help="Model vendor origin name (e.g. xiaomi, deepseek, alibaba)."),
-    gateway: str = typer.Option("auto", "--gateway", help="Access route: auto | direct | wasu | aliyun_bailian | openrouter | siliconflow."),
+    gateway: str = typer.Option(
+        "auto",
+        "--gateway",
+        help="Access route: auto | direct | wasu | custom_openai | aliyun_bailian | openrouter | siliconflow.",
+    ),
     model: Optional[str] = typer.Option(None, "--model", help="Model override for the chosen vendor/gateway."),
     lock_pos: Optional[str] = typer.Option(None, "--lock-pos", help="Comma-separated position-locked refdes."),
     lock_subcircuit: Optional[str] = typer.Option(
@@ -227,7 +231,7 @@ def bench_run(
     gateway: str = typer.Option(
         "auto",
         "--gateway",
-        help="Routing gateway policy: auto | direct | wasu | aliyun_bailian | openrouter | siliconflow.",
+        help="Routing gateway policy: auto | direct | wasu | custom_openai | aliyun_bailian | openrouter | siliconflow.",
     ),
     models: Optional[str] = typer.Option(
         None,

@@ -30,7 +30,7 @@ _BUILTIN_ALIASES = {
     "llama": "meta",
     "yi": "01ai",
 }
-_GATEWAY_NAMES = frozenset({"wasu", "aliyun_bailian", "openrouter", "siliconflow"})
+_GATEWAY_NAMES = frozenset({"wasu", "custom_openai", "aliyun_bailian", "openrouter", "siliconflow"})
 
 
 def load_vendor_summaries(
