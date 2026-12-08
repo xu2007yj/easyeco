@@ -16,6 +16,7 @@ gateways:
     base_url: ""
     base_url_env: CUSTOM_OPENAI_BASE_URL
     api_key_env: CUSTOM_OPENAI_API_KEY
+    stream: true
   aliyun_bailian:
     protocol: openai_compat
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
@@ -107,7 +108,7 @@ vendors:
         default_max_tokens: 8192
       custom_openai:
         default_model: glm-5.4
-        default_max_tokens: 8192
+        default_max_tokens: 16384
       siliconflow:
         default_model: THUDM/glm-4-9b-chat
       openrouter:
@@ -150,7 +151,7 @@ vendors:
         default_max_tokens: 8192
       custom_openai:
         default_model: minimax-m3.1-flash
-        default_max_tokens: 8192
+        default_max_tokens: 16384
       openrouter:
         default_model: minimax/minimax-m1
         default_max_tokens: 8192
@@ -183,7 +184,7 @@ vendors:
         supports_json_mode: false
       custom_openai:
         default_model: hy4flash
-        default_max_tokens: 8192
+        default_max_tokens: 16384
 
   baidu:
     vendor: baidu
