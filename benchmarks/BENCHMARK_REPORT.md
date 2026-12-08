@@ -1,10 +1,10 @@
 # EasyECO 多厂商大模型统一基准评测报告 (`BENCHMARK_REPORT`)
 
-- **生成时间 (UTC)**：`2026-12-08T12:56:04.800428+00:00`
+- **生成时间 (UTC)**：`2026-12-08T13:31:36.082399+00:00`
 - **主基准代码版本 (`git_commit_sha`)**：`fb94e836b34de26a013c2b1883da580ab58f72fd`
 - **同版本真实 CLI 闭环通过厂商数（按厂商去重）**：`8 / 8`
 - **离线对照（`--no-cli`）厂商数**：`0`
-- **基线冻结与无码差自证说明**：全部实机评测结果均基于纯净基准提交 `fb94e836`（完整 SHA `fb94e836b34de26a013c2b1883da580ab58f72fd`）执行；后续归档提交仅更新 `benchmarks/` 报告展示排版与归档文本，核心引擎（`src/`）、提示词、用例夹具（`cases/`）及模型路由配置（`providers.yaml`）与该基线提交零差异。
+- **基线冻结与无码差自证说明**：全部实机评测结果均基于纯净基准提交 `fb94e836`（完整 SHA `fb94e836b34de26a013c2b1883da580ab58f72fd`）执行；后续归档提交仅更新 `benchmarks/` 报告展示排版与归档文本，核心执行引擎（`src/easyeco/{core,llm,agent}`、`bench/runner.py`）、提示词、用例夹具（`cases/`）及模型路由配置（`providers.yaml`）与该基线提交零差异。
 - **`tencent` 通道与复现指引**：`tencent` (`hy4flash`) 对应腾讯混元（**Hunyuan-4 Flash**），本次经通用 OpenAI 兼容聚合通道 `custom_openai`（从 `.env` 读取 `CUSTOM_OPENAI_BASE_URL` / `CUSTOM_OPENAI_API_KEY`，仓库零私有域名泄露）实测通过；评委亦可在 `.env` 配置腾讯混元官方直连 `HUNYUAN_API_KEY` 后通过 `uv run easyeco bench run --vendors tencent --gateway direct` 复现（该模型 SSE 首包返回 `hy4-flash`，尾包及 `usage` chunk 返回 `hy4flash`）。
 
 ## 一、厂商级总览榜（按模型原厂严格去重，网关仅作路由标注）

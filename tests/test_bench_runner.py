@@ -680,5 +680,6 @@ def test_bench_report_renders_exec_rounds_vs_heal_retries_and_tencent_repro_note
     assert "`3 (自修 1 次)`" in md
     assert "`1 (自修 0 次)`" in md
     assert "基线冻结与无码差自证说明" in md
+    assert "核心执行引擎（`src/easyeco/{core,llm,agent}`、`bench/runner.py`）" in md
     assert "HUNYUAN_API_KEY" in md
     assert "--gateway direct" in md
