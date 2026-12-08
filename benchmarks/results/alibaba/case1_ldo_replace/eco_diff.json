@@ -1,0 +1,731 @@
+{
+  "generated_at": "2026-12-08T10:15:43.010301+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "Replace U2 with pin-to-pin ME6211C33M5G-N while preserving its locked PCB position and nearby GND thermal vias.",
+      "operations": [
+        {
+          "op": "REPLACE_COMPONENT",
+          "refdes": "U2",
+          "new_mpn": "ME6211C33M5G-N",
+          "new_manufacturer": "Microne",
+          "new_footprint": null,
+          "new_lcsc": "C82942",
+          "new_value": "3.3V/500mA",
+          "preserve_position": true,
+          "update_bom_attrs": {
+            "Name": "ME6211C33M5G-N",
+            "Value": "3.3V/500mA",
+            "Manufacturer": "Microne",
+            "Manufacturer Part": "ME6211C33M5G-N",
+            "Supplier Part": "C82942",
+            "Supplier": "LCSC"
+          },
+          "reasoning": "ME6211C33M5G-N is specified as a pin-to-pin SOT-23-5 LDO substitute for RT9193-33GB with VIN, GND, EN, BYP, and VOUT mapping unchanged; keep footprint and position locked, and update schematic/PCB/BOM part fields only."
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "source_sha256": "1bb3d2c0c793d4507174346585d67afb05d88d534eb560d79ed269085895bb05",
+  "output_sha256": "e644f3632a355275a559cd71bdfaec77335cc843a9b229d163e67c170346777e",
+  "source_intact": true,
+  "component_diffs": {
+    "U2": {
+      "before": {
+        "value": "3.3V/300mA",
+        "mpn": "RT9193-33GB",
+        "manufacturer": "Richtek",
+        "lcsc_part": "C11548",
+        "footprint": "SOT-23-5",
+        "pcb_x": 520.0,
+        "pcb_y": 300.0,
+        "pcb_angle": 0.0,
+        "locked": true,
+        "pins": {
+          "1": "VIN",
+          "2": "GND",
+          "3": "VIN",
+          "4": "LDO_BYP",
+          "5": "3V3"
+        }
+      },
+      "after": {
+        "value": "3.3V/500mA",
+        "mpn": "ME6211C33M5G-N",
+        "manufacturer": "Microne",
+        "lcsc_part": "C82942",
+        "footprint": "SOT-23-5",
+        "pcb_x": 520.0,
+        "pcb_y": 300.0,
+        "pcb_angle": 0.0,
+        "locked": true,
+        "pins": {
+          "1": "VIN",
+          "2": "GND",
+          "3": "VIN",
+          "4": "LDO_BYP",
+          "5": "3V3"
+        }
+      }
+    }
+  },
+  "net_diffs": {},
+  "position_deltas": {
+    "U2": {
+      "dx": 0.0,
+      "dy": 0.0,
+      "dangle": 0.0
+    }
+  },
+  "subcircuit_digests": {},
+  "before_unconnected": [],
+  "after_unconnected": [],
+  "after_mismatches": [],
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "REPLACE_COMPONENT",
+      "refdes": "U2",
+      "attrs": {
+        "Name": "ME6211C33M5G-N",
+        "Value": "3.3V/500mA",
+        "Manufacturer": "Microne",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Name",
+        "Value",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier",
+        "Add into BOM"
+      ],
+      "sch_inserted": [],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Name",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    }
+  ],
+  "cli_verification": {
+    "passed": true,
+    "errors": [],
+    "strict_error_count": 5,
+    "known_upstream_error_count": 5,
+    "new_error_count": 0,
+    "strict_format_results": [
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/sch/Schematic1/Schematic1.ecfg",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"2db0e0edd5ebe9df\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "2db0e0edd5ebe9df",
+            "docIndex": 0,
+            "docUuid": "8a620588056d9dbf",
+            "docType": "SCH",
+            "recordIndex": 1,
+            "fileLine": 2,
+            "offset": 189,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/sch/Schematic1/P1.esch2",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.schematic=\"8a620588056d9dbf\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "schematic",
+            "value": "8a620588056d9dbf",
+            "docIndex": 20,
+            "docUuid": "d955f372f3435896",
+            "docType": "SCH_PAGE",
+            "recordIndex": 305,
+            "fileLine": 306,
+            "offset": 85660,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/pcb/PCB1.epcb2",
+        "lenient": false,
+        "ok": false,
+        "error_count": 5,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"preferenceConfig\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "preferenceConfig",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 345,
+            "fileLine": 346,
+            "offset": 84669,
+            "type": "PREFERENCE",
+            "id": "PREFERENCE"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 350,
+            "fileLine": 351,
+            "offset": 86615,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"DRC\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 351,
+            "fileLine": 352,
+            "offset": 86704,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 352,
+            "fileLine": 353,
+            "offset": 86806,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+          },
+          {
+            "severity": "error",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 353,
+            "fileLine": 354,
+            "offset": 86902,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"2db0e0edd5ebe9df\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "2db0e0edd5ebe9df",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 213,
+            "fileLine": 214,
+            "offset": 57899,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      }
+    ],
+    "format_results": [
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/sch/Schematic1/Schematic1.ecfg",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"2db0e0edd5ebe9df\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "2db0e0edd5ebe9df",
+            "docIndex": 0,
+            "docUuid": "8a620588056d9dbf",
+            "docType": "SCH",
+            "recordIndex": 1,
+            "fileLine": 2,
+            "offset": 189,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/sch/Schematic1/P1.esch2",
+        "lenient": false,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.schematic=\"8a620588056d9dbf\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "schematic",
+            "value": "8a620588056d9dbf",
+            "docIndex": 20,
+            "docUuid": "d955f372f3435896",
+            "docType": "SCH_PAGE",
+            "recordIndex": 305,
+            "fileLine": 306,
+            "offset": 85660,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      },
+      {
+        "file": "C:/Users/xu/AppData/Local/Temp/easyeco_snap_26ogjshx/work/pcb/PCB1.epcb2",
+        "lenient": true,
+        "ok": true,
+        "error_count": 0,
+        "warning_count": 5,
+        "info_count": 1,
+        "problems": [
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"preferenceConfig\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "preferenceConfig",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 345,
+            "fileLine": 346,
+            "offset": 84669,
+            "type": "PREFERENCE",
+            "id": "PREFERENCE"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 350,
+            "fileLine": 351,
+            "offset": 86615,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"DRC\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 351,
+            "fileLine": 352,
+            "offset": 86704,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PROHIBITEDREGION\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 352,
+            "fileLine": 353,
+            "offset": 86806,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"BOARDSHAPE\",0]"
+          },
+          {
+            "severity": "warning",
+            "code": "SCHEMA_REQUIRED",
+            "message": "缺少必填字段 \"display\"",
+            "expected": "该字段必填（类型里没有 ? 或 | undefined）",
+            "field": "display",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 353,
+            "fileLine": 354,
+            "offset": 86902,
+            "type": "PRIMITIVE",
+            "id": "[\"PRIMITIVE\",\"PARTITION\",0]"
+          },
+          {
+            "severity": "info",
+            "code": "REF_UNVERIFIABLE",
+            "message": "META.board=\"2db0e0edd5ebe9df\" 指向工程内另一份文档；本文件不含该文档，无法校验",
+            "field": "board",
+            "value": "2db0e0edd5ebe9df",
+            "docIndex": 12,
+            "docUuid": "6ffadef26463f85e",
+            "docType": "PCB",
+            "recordIndex": 213,
+            "fileLine": 214,
+            "offset": 57899,
+            "type": "META",
+            "id": "META"
+          }
+        ]
+      }
+    ],
+    "sch_drc": {
+      "passed": true,
+      "fatal_errors": 0,
+      "errors": 0,
+      "warnings": 1,
+      "violations": [
+        {
+          "type": "warn",
+          "rule": "ATTRMATCHCODE",
+          "primitives": [
+            {
+              "primitiveId": "1a5de93c0e473588",
+              "sheet": "d955f372f3435896",
+              "name": "J1($1I2)"
+            },
+            {
+              "primitiveId": "37365a467eb25bb6",
+              "sheet": "d955f372f3435896",
+              "name": "C1($1I3)"
+            },
+            {
+              "primitiveId": "f7501d22299ae21c",
+              "sheet": "d955f372f3435896",
+              "name": "U2($1I4)"
+            },
+            {
+              "primitiveId": "52a3ada87e80f7e9",
+              "sheet": "d955f372f3435896",
+              "name": "C3($1I5)"
+            },
+            {
+              "primitiveId": "b513b1ab58f752a5",
+              "sheet": "d955f372f3435896",
+              "name": "C2($1I6)"
+            }
+          ]
+        }
+      ]
+    },
+    "pcb_drc": {
+      "passed": true,
+      "fatal_errors": 0,
+      "errors": 0,
+      "warnings": 0,
+      "violations": []
+    },
+    "sch_drc_delta": {
+      "baseline": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 1
+      },
+      "after": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 1
+      },
+      "retained": [
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C1($1I3)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C2($1I6)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "C3($1I5)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "J1($1I2)"
+        ],
+        [
+          "warn",
+          "ATTRMATCHCODE",
+          "U2($1I4)"
+        ]
+      ],
+      "resolved": [],
+      "added": []
+    },
+    "pcb_drc_delta": {
+      "baseline": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "after": {
+        "passed": true,
+        "fatal_errors": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "retained": [],
+      "resolved": [],
+      "added": []
+    },
+    "cli_netlist_cross_check": {
+      "total_nets": 4,
+      "matched_count": 4,
+      "mismatch_count": 0,
+      "mismatches": [],
+      "rows": [
+        {
+          "net": "3V3",
+          "sch_nodes": [
+            "C2.1",
+            "U2.5"
+          ],
+          "pcb_nodes": [
+            "C2.1",
+            "U2.5"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "GND",
+          "sch_nodes": [
+            "C1.2",
+            "C2.2",
+            "C3.2",
+            "J1.2",
+            "U2.2"
+          ],
+          "pcb_nodes": [
+            "C1.2",
+            "C2.2",
+            "C3.2",
+            "J1.2",
+            "U2.2"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "LDO_BYP",
+          "sch_nodes": [
+            "C3.1",
+            "U2.4"
+          ],
+          "pcb_nodes": [
+            "C3.1",
+            "U2.4"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        },
+        {
+          "net": "VIN",
+          "sch_nodes": [
+            "C1.1",
+            "J1.1",
+            "U2.1",
+            "U2.3"
+          ],
+          "pcb_nodes": [
+            "C1.1",
+            "J1.1",
+            "U2.1",
+            "U2.3"
+          ],
+          "matched": true,
+          "modified": false,
+          "sch_only": [],
+          "pcb_only": []
+        }
+      ]
+    },
+    "new_format_problems": []
+  },
+  "boms": {
+    "sch_bom_rows": [
+      {
+        "No.": "1",
+        "Quantity": "2",
+        "Comment": "CAP_10uF_0603",
+        "Designator": "C1,C2",
+        "Footprint": "C0603",
+        "Value": "10uF",
+        "Manufacturer Part": "CL10A106KP8NNNC",
+        "Manufacturer": "Samsung",
+        "Supplier Part": "C19702",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "2",
+        "Quantity": "1",
+        "Comment": "CAP_10nF_0402",
+        "Designator": "C3",
+        "Footprint": "C0402",
+        "Value": "10nF",
+        "Manufacturer Part": "CC0402KRX7R9BB103",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C15195",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "3",
+        "Quantity": "1",
+        "Comment": "DC_IN_5V",
+        "Designator": "J1",
+        "Footprint": "HDR_2P",
+        "Value": "5V_IN",
+        "Manufacturer Part": "B2B-XH-A",
+        "Manufacturer": "JST",
+        "Supplier Part": "C157986",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "4",
+        "Quantity": "1",
+        "Comment": "ME6211C33M5G-N",
+        "Designator": "U2",
+        "Footprint": "SOT-23-5",
+        "Value": "3.3V/500mA",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Manufacturer": "Microne",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC"
+      }
+    ],
+    "pcb_bom_rows": [
+      {
+        "No.": "1",
+        "Quantity": "2",
+        "Comment": "CAP_10uF_0603",
+        "Designator": "C1,C2",
+        "Footprint": "C0603",
+        "Value": "10uF",
+        "Manufacturer Part": "CL10A106KP8NNNC",
+        "Manufacturer": "Samsung",
+        "Supplier Part": "C19702",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "2",
+        "Quantity": "1",
+        "Comment": "CAP_10nF_0402",
+        "Designator": "C3",
+        "Footprint": "C0402",
+        "Value": "10nF",
+        "Manufacturer Part": "CC0402KRX7R9BB103",
+        "Manufacturer": "YAGEO",
+        "Supplier Part": "C15195",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "3",
+        "Quantity": "1",
+        "Comment": "DC_IN_5V",
+        "Designator": "J1",
+        "Footprint": "HDR_2P",
+        "Value": "5V_IN",
+        "Manufacturer Part": "B2B-XH-A",
+        "Manufacturer": "JST",
+        "Supplier Part": "C157986",
+        "Supplier": "LCSC"
+      },
+      {
+        "No.": "4",
+        "Quantity": "1",
+        "Comment": "ME6211C33M5G-N",
+        "Designator": "U2",
+        "Footprint": "SOT-23-5",
+        "Value": "3.3V/500mA",
+        "Manufacturer Part": "ME6211C33M5G-N",
+        "Manufacturer": "Microne",
+        "Supplier Part": "C82942",
+        "Supplier": "LCSC"
+      }
+    ],
+    "errors": []
+  }
+}

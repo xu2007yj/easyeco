@@ -1,0 +1,299 @@
+{
+  "generated_at": "2026-12-08T10:12:19.554407+00:00",
+  "status": "COMMITTED",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_default_q4fdk6l6/src_project",
+  "output_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_xiaomi_case3_dfm_default_q4fdk6l6/out_project",
+  "instruction": "排查并修复工程中 R1 (当前非标阻值 4.85k 缺料号 -> 规范化为 E24 标准 4.7k UNI-ROYAL 0603WAF4701T5E / C23162)、 C2 (当前非标容值 99nF 缺料号 -> 规范化为 100nF Samsung CL05B104KO5NNNC / C1525) 以及 R2 (当前值 10.3k 缺料号 -> 规范化为 10k) 的标称值与缺失 BOM/LCSC 属性。 严格遵守 constraints.strict_dfm 模式规则： 当 strict_dfm=false (默认模式) 时，保留 R2 原有 R0201 封装并仅补齐属性与 E24 标称值 (如 YAGEO RC0201FR-0710KL / C106225)，不得新增额外器件； 当 strict_dfm=true (--strict-dfm 严格模式) 时，除修复上述属性外，必须使用 REPLACE_COMPONENT 将 R2 从难贴装的 R0201 升级为工程内已有的 R0603 封装 (UNI-ROYAL 0603WAF1002T5E / C25804)，并在 U1 的 3V3 与 GND 网络间通过 ADD_PASSIVE_ON_NET 新增一颗 C0603 100nF 去耦滤波电容 C3 (YAGEO CC0603KRX7R9BB104 / C14663，严禁误用 10uF 的 C19702)。 锁定连接器 J1 与主稳压器 U1 坐标及既有引脚连接关系不动。",
+  "llm": {
+    "vendor": "xiaomi",
+    "gateway": "direct",
+    "requested_model": "mimo-v2.6-flash",
+    "model": "mimo-v2.6-flash",
+    "attempts": 1,
+    "repaired": false,
+    "prompt_tokens": 3959,
+    "completion_tokens": 847,
+    "total_tokens": 4806,
+    "latency_ms": 20045,
+    "calls": [
+      {
+        "vendor": "xiaomi",
+        "gateway": "direct",
+        "requested_model": "mimo-v2.6-flash",
+        "model": "mimo-v2.6-flash",
+        "prompt_tokens": 3959,
+        "completion_tokens": 847,
+        "total_tokens": 4806,
+        "latency_ms": 20045,
+        "finish_reason": "stop",
+        "raw_id": "8f0c8e59-4799-4589-b2aa-0e00bdece4b0_2twugmg6n8ez28nfuo_7f5bbde82a1e464bae17b66643c1f942"
+      }
+    ]
+  },
+  "states": [
+    {
+      "state": "INIT",
+      "timestamp": "2026-12-08T10:11:17.358676+00:00",
+      "detail": "Loading project from src_project"
+    },
+    {
+      "state": "ANALYZE",
+      "timestamp": "2026-12-08T10:11:17.392556+00:00",
+      "detail": "Building deterministic hardware topology graph"
+    },
+    {
+      "state": "BASELINE_CACHE_HIT",
+      "timestamp": "2026-12-08T10:11:19.550856+00:00",
+      "detail": "Reused baseline verification cache for sha256=bd27fc24df40"
+    },
+    {
+      "state": "PLAN",
+      "timestamp": "2026-12-08T10:11:39.598283+00:00",
+      "detail": "round=1/3 vendor=xiaomi gateway=direct model=mimo-v2.6-flash ops=3"
+    },
+    {
+      "state": "SAFETY_GATE",
+      "timestamp": "2026-12-08T10:11:39.598283+00:00",
+      "detail": "round=1/3 PRE_PATCH checks"
+    },
+    {
+      "state": "PATCH",
+      "timestamp": "2026-12-08T10:11:39.598283+00:00",
+      "detail": "round=1/3 applying EcoPlan on snapshot"
+    },
+    {
+      "state": "VERIFY",
+      "timestamp": "2026-12-08T10:11:52.600410+00:00",
+      "detail": "round=1/3 running JLCEDA Pro CLI checks"
+    },
+    {
+      "state": "COMMIT_AND_REPORT",
+      "timestamp": "2026-12-08T10:12:19.553305+00:00",
+      "detail": "Committed output to out_project"
+    }
+  ],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [
+    {
+      "round": 1,
+      "plan_summary": "Default-mode normalization: R1 4.85k -> 4.7k (C23162), C2 99nF -> 100nF (C1525), R2 10.3k -> 10k kept in R0201 (C106225), with complete JLCPCB BOM attributes and no new parts or footprint changes.",
+      "operations": [
+        {
+          "op": "UPDATE_COMPONENT_ATTR",
+          "refdes": "R1",
+          "attributes": {
+            "Value": "4.7k",
+            "Manufacturer": "UNI-ROYAL",
+            "Manufacturer Part": "0603WAF4701T5E",
+            "Supplier Part": "C23162",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
+          },
+          "reasoning": "Non-standard 4.85k has no supplier part; normalize to E24 4.7k with verified UNI-ROYAL 0603 part C23162, keeping existing R0603 footprint."
+        },
+        {
+          "op": "UPDATE_COMPONENT_ATTR",
+          "refdes": "C2",
+          "attributes": {
+            "Value": "100nF",
+            "Manufacturer": "Samsung",
+            "Manufacturer Part": "CL05B104KO5NNNC",
+            "Supplier Part": "C1525",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
+          },
+          "reasoning": "Non-standard 99nF has no supplier part; normalize to 100nF using verified Samsung C0402 part C1525, keeping existing C0402 footprint."
+        },
+        {
+          "op": "UPDATE_COMPONENT_ATTR",
+          "refdes": "R2",
+          "attributes": {
+            "Value": "10k",
+            "Manufacturer": "YAGEO",
+            "Manufacturer Part": "RC0201FR-0710KL",
+            "Supplier Part": "C106225",
+            "Supplier": "LCSC",
+            "Add into BOM": "yes"
+          },
+          "reasoning": "Default mode (strict_dfm=false): normalize 10.3k to E24 10k and fill BOM fields with verified YAGEO R0201 part C106225, preserving the original R0201 footprint and PCB position."
+        }
+      ],
+      "pre_safety_passed": true,
+      "post_safety_passed": true,
+      "verify_passed": true,
+      "errors": [],
+      "snapshot_reset": false
+    }
+  ],
+  "plan": {
+    "plan_id": "eco-plan-1",
+    "summary": "Default-mode normalization: R1 4.85k -> 4.7k (C23162), C2 99nF -> 100nF (C1525), R2 10.3k -> 10k kept in R0201 (C106225), with complete JLCPCB BOM attributes and no new parts or footprint changes.",
+    "risk_assessment": "LOW",
+    "safety_refusal": false,
+    "refusal_reason": "",
+    "locked_constraints": [
+      {
+        "scope": "COMPONENT_POSITION",
+        "targets": [
+          "J1",
+          "U1"
+        ],
+        "reason": "User instruction locks connector J1 and regulator U1 coordinates and existing pin connections"
+      }
+    ],
+    "operations": [
+      {
+        "op": "UPDATE_COMPONENT_ATTR",
+        "refdes": "R1",
+        "attributes": {
+          "Value": "4.7k",
+          "Manufacturer": "UNI-ROYAL",
+          "Manufacturer Part": "0603WAF4701T5E",
+          "Supplier Part": "C23162",
+          "Supplier": "LCSC",
+          "Add into BOM": "yes"
+        },
+        "reasoning": "Non-standard 4.85k has no supplier part; normalize to E24 4.7k with verified UNI-ROYAL 0603 part C23162, keeping existing R0603 footprint."
+      },
+      {
+        "op": "UPDATE_COMPONENT_ATTR",
+        "refdes": "C2",
+        "attributes": {
+          "Value": "100nF",
+          "Manufacturer": "Samsung",
+          "Manufacturer Part": "CL05B104KO5NNNC",
+          "Supplier Part": "C1525",
+          "Supplier": "LCSC",
+          "Add into BOM": "yes"
+        },
+        "reasoning": "Non-standard 99nF has no supplier part; normalize to 100nF using verified Samsung C0402 part C1525, keeping existing C0402 footprint."
+      },
+      {
+        "op": "UPDATE_COMPONENT_ATTR",
+        "refdes": "R2",
+        "attributes": {
+          "Value": "10k",
+          "Manufacturer": "YAGEO",
+          "Manufacturer Part": "RC0201FR-0710KL",
+          "Supplier Part": "C106225",
+          "Supplier": "LCSC",
+          "Add into BOM": "yes"
+        },
+        "reasoning": "Default mode (strict_dfm=false): normalize 10.3k to E24 10k and fill BOM fields with verified YAGEO R0201 part C106225, preserving the original R0201 footprint and PCB position."
+      }
+    ]
+  },
+  "pre_safety": {
+    "passed": true,
+    "stage": "PRE_PATCH",
+    "violations": []
+  },
+  "post_safety": {
+    "passed": true,
+    "stage": "POST_PATCH",
+    "violations": []
+  },
+  "operations_applied": [
+    {
+      "index": 0,
+      "op": "UPDATE_COMPONENT_ATTR",
+      "refdes": "R1",
+      "attrs": {
+        "Value": "4.7k",
+        "Manufacturer": "UNI-ROYAL",
+        "Manufacturer Part": "0603WAF4701T5E",
+        "Supplier Part": "C23162",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Value",
+        "Add into BOM"
+      ],
+      "sch_inserted": [
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier"
+      ],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    },
+    {
+      "index": 1,
+      "op": "UPDATE_COMPONENT_ATTR",
+      "refdes": "C2",
+      "attrs": {
+        "Value": "100nF",
+        "Manufacturer": "Samsung",
+        "Manufacturer Part": "CL05B104KO5NNNC",
+        "Supplier Part": "C1525",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Value",
+        "Add into BOM"
+      ],
+      "sch_inserted": [
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier"
+      ],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    },
+    {
+      "index": 2,
+      "op": "UPDATE_COMPONENT_ATTR",
+      "refdes": "R2",
+      "attrs": {
+        "Value": "10k",
+        "Manufacturer": "YAGEO",
+        "Manufacturer Part": "RC0201FR-0710KL",
+        "Supplier Part": "C106225",
+        "Supplier": "LCSC",
+        "Add into BOM": "yes"
+      },
+      "sch_updated": [
+        "Value",
+        "Add into BOM"
+      ],
+      "sch_inserted": [
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier Part",
+        "Supplier"
+      ],
+      "pcb_updated": [
+        "Add into BOM",
+        "Manufacturer",
+        "Manufacturer Part",
+        "Supplier",
+        "Supplier Part",
+        "Value"
+      ],
+      "footprint_swapped": false
+    }
+  ],
+  "error_message": null
+}

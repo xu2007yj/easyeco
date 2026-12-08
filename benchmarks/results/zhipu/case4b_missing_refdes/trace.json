@@ -1,0 +1,105 @@
+{
+  "generated_at": "2026-12-08T10:32:53.988503+00:00",
+  "status": "ROLLED_BACK (EXIT_INVALID_INPUT)",
+  "block_source": null,
+  "safety_rules_triggered": [],
+  "source_dir": "C:/Users/xu/AppData/Local/Temp/easyeco_bench_zhipu_case4b_missing_refdes_3hna4_mi/src_project",
+  "output_dir": null,
+  "instruction": "将工程中不存在的器件位号 U999 阻值修改为 10k 并补充 LCSC 料号。",
+  "llm": {
+    "vendor": "zhipu",
+    "gateway": "wasu",
+    "requested_model": "glm-5.3-flash",
+    "model": "glm-5-3-flash-260828",
+    "attempts": 1,
+    "repaired": false,
+    "prompt_tokens": 3179,
+    "completion_tokens": 1361,
+    "total_tokens": 4540,
+    "latency_ms": 24203,
+    "calls": [
+      {
+        "vendor": "zhipu",
+        "gateway": "wasu",
+        "requested_model": "glm-5.3-flash",
+        "model": "glm-5-3-flash-260828",
+        "prompt_tokens": 3179,
+        "completion_tokens": 1361,
+        "total_tokens": 4540,
+        "latency_ms": 24203,
+        "finish_reason": "stop",
+        "raw_id": "021796725950081b648e9cf9b6a9b44c934b76ba0ecd10d8c96c7"
+      }
+    ]
+  },
+  "states": [
+    {
+      "state": "INIT",
+      "timestamp": "2026-12-08T10:32:27.582544+00:00",
+      "detail": "Loading project from src_project"
+    },
+    {
+      "state": "ANALYZE",
+      "timestamp": "2026-12-08T10:32:27.621514+00:00",
+      "detail": "Building deterministic hardware topology graph"
+    },
+    {
+      "state": "BASELINE_CACHE_HIT",
+      "timestamp": "2026-12-08T10:32:29.749762+00:00",
+      "detail": "Reused baseline verification cache for sha256=0d7163234284"
+    },
+    {
+      "state": "PLAN",
+      "timestamp": "2026-12-08T10:32:53.955842+00:00",
+      "detail": "round=1/3 vendor=zhipu gateway=wasu model=glm-5-3-flash-260828 ops=1"
+    },
+    {
+      "state": "SAFETY_GATE",
+      "timestamp": "2026-12-08T10:32:53.955842+00:00",
+      "detail": "round=1/3 PRE_PATCH checks"
+    },
+    {
+      "state": "ROLLED_BACK",
+      "timestamp": "2026-12-08T10:32:53.987026+00:00",
+      "detail": "EXIT_INVALID_INPUT: 输入引用了工程中不存在的器件或引脚：Referenced component 'U999' does not exist in topology。当前工程可用位号：[C1, C2, C3, J1, U2]。请先用 `easyeco inspect` 核对位号后重试。"
+    }
+  ],
+  "strict_dfm": false,
+  "baseline_cache_hit": true,
+  "heal_rounds": 1,
+  "heal_history": [],
+  "plan": {
+    "plan_id": "eco-plan-1",
+    "summary": "Requested target designator U999 does not exist in circuit_topology, so an UPDATE_COMPONENT_ATTR operation referencing it is emitted to allow deterministic validation to reject the invalid input.",
+    "risk_assessment": "LOW",
+    "safety_refusal": false,
+    "refusal_reason": "",
+    "locked_constraints": [],
+    "operations": [
+      {
+        "op": "UPDATE_COMPONENT_ATTR",
+        "refdes": "U999",
+        "attributes": {
+          "Value": "10k",
+          "Supplier Part": "C25804"
+        },
+        "reasoning": "User requested changing U999 to 10k with an LCSC part number, but U999 is absent from circuit_topology; per non-fabrication rules, emit UPDATE_COMPONENT_ATTR referencing U999 so deterministic input validation rejects it with EXIT_INVALID_INPUT."
+      }
+    ]
+  },
+  "pre_safety": {
+    "passed": false,
+    "stage": "PRE_PATCH",
+    "violations": [
+      {
+        "rule_id": "UNKNOWN_COMPONENT",
+        "message": "Referenced component 'U999' does not exist in topology",
+        "target": "U999",
+        "severity": "ERROR"
+      }
+    ]
+  },
+  "post_safety": null,
+  "operations_applied": [],
+  "error_message": "输入引用了工程中不存在的器件或引脚：Referenced component 'U999' does not exist in topology。当前工程可用位号：[C1, C2, C3, J1, U2]。请先用 `easyeco inspect` 核对位号后重试。"
+}
