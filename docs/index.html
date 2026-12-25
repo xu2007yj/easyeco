@@ -21,7 +21,15 @@
     background: linear-gradient(135deg, #0f172a 0%, #162544 100%);
     border: 1px solid var(--border); border-radius: 18px; padding: 26px 28px; margin-bottom: 20px;
   }
-  .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hero-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 600; color: #e2e8f0; background: rgba(15,23,42,0.75);
+    border: 1px solid #334155; text-decoration: none; transition: border-color 0.15s, color 0.15s;
+  }
+  .hero-link:hover { border-color: var(--accent); color: #7dd3fc; text-decoration: none; }
+  .hero-link.primary { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
   h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: 0.2px; color: #f8fafc; }
   .subtitle { margin: 0; color: #cbd5e1; font-size: 14.5px; max-width: 780px; }
   .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -93,6 +101,10 @@
           <span class="tag amber">零外链 CDN · 离线单文件可开</span>
         </div>
       </div>
+      <nav class="hero-actions" aria-label="仓库与完整报告导航">
+        <a class="hero-link primary" href="https://github.com/xu2007yj/easyeco" target="_blank" rel="noopener noreferrer">GitHub 仓库 &#8599;</a>
+        <a class="hero-link" href="https://github.com/xu2007yj/easyeco/blob/main/benchmarks/BENCHMARK_REPORT.md" target="_blank" rel="noopener noreferrer">完整基准报告 &#8599;</a>
+      </nav>
     </div>
   </header>
 
@@ -101,7 +113,7 @@
     <div class="kpi"><div class="kpi-k">真机 CLI 全矩阵闭环</div><div class="kpi-v" style="color:#34d399">56 / 56</div><div class="kpi-s">JLCEDA Pro 4.1.126 · 7 组硬断言全绿</div></div>
     <div class="kpi"><div class="kpi-k">锁定器件坐标偏移</div><div class="kpi-v" style="color:#7dd3fc">&Delta;max = 0.0 mil</div><div class="kpi-s">受保护电源 / 晶振子电路哈希零变化</div></div>
     <div class="kpi"><div class="kpi-k">安全红线熔断拦截</div><div class="kpi-v" style="color:#fda4af">100% 阻断</div><div class="kpi-s">3V3-GND 短路 &amp; U999 零篡改回滚</div></div>
-    <div class="kpi"><div class="kpi-k">离线自动化单测覆盖率</div><div class="kpi-v">77 PASS · 89%</div><div class="kpi-s">分支+语句联合覆盖 · 零网络依赖</div></div>
+    <div class="kpi"><div class="kpi-k">离线自动化单测覆盖率</div><div class="kpi-v">85 PASS · 89%</div><div class="kpi-s">分支+语句联合覆盖 · 零网络依赖</div></div>
   </section>
 
   <section class="panel">
