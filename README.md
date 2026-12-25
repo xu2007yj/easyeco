@@ -4,7 +4,8 @@
 
 [![CI](https://github.com/xu2007yj/easyeco/actions/workflows/ci.yml/badge.svg)](https://github.com/xu2007yj/easyeco/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](./pyproject.toml)
-[![Offline Coverage 89%](https://img.shields.io/badge/Offline_Coverage-89%25_(77_passed)-10B981.svg)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Offline Coverage 89%](https://img.shields.io/badge/Offline_Coverage-89%25_(87_passed)-10B981.svg)](./tests)
 [![8 Vendors 56/56 PASS](https://img.shields.io/badge/CLI_Bench-8_Vendors_·_56%2F56_PASS-0F766E.svg)](./benchmarks/BENCHMARK_REPORT.md)
 [![在线展厅](https://img.shields.io/badge/在线交互展厅-GitHub_Pages-38BDF8.svg)](https://xu2007yj.github.io/easyeco/)
 
@@ -43,17 +44,18 @@ flowchart LR
 | 阶段 | 验收维度 | 量化通过判据 | 实测结果与仓库证据 | 状态 |
 | :---: | :--- | :--- | :--- | :---: |
 | **M0** | **环境与 `.eprj3` 深度侦察** | 实测 `lceda-pro` 全命令并解包真实 `.eprj3` 文件夹结构 | 本机实测 `JLCEDA Pro 4.1.126.e878aa07`（无头会话、网表、BOM、DRC）；产出 [CLI_AND_EPRJ3_SPEC.md](./docs/CLI_AND_EPRJ3_SPEC.md) 与 [PROPOSAL.md](./docs/PROPOSAL.md) | ✅ |
-| **M1** | **确定性 EDA 底座与安全门禁** | `.eprj3` 快照/SHA-256、拓扑建图、CLI 封装、SafetyGate 覆盖率 $\ge 80\%$ | 底座全量模块上线；配合全套离线单测总覆盖率 **89%**（`77 passed`） | ✅ |
+| **M1** | **确定性 EDA 底座与安全门禁** | `.eprj3` 快照/SHA-256、拓扑建图、CLI 封装、SafetyGate 覆盖率 $\ge 80\%$ | 底座全量模块上线；配合全套离线单测总覆盖率 **89%**（`87 passed`） | ✅ |
 | **M2** | **多原厂解耦网关与 ECO 引擎** | 解耦 `vendor × gateway`，实现 `REPLACE_COMPONENT` 与 `REMAP_PIN_NET` 并跑通 Case 1 & 2 | `Case 1` `U2` 坐标/散热过孔 0 偏移；`Case 2` `U1` 跨引脚重映射 + 旧线/旧过孔清除 + `SCH==PCB` 8/8 一致 | ✅ |
 | **M3** | **闭环自修复与可视化交付** | 最多 3 轮快照重置自修复；`Case 3` 双模式 + `Case 4` 熔断；输出暗黑内联 SVG `diff_summary.html` | 4 案例（7 子项）全部自动化断言通过；`diff_summary.html` 离线零外链渲染 | ✅ |
 | **M4b** | **同版本多模型原厂真机压测** | 同一冻结 Git SHA 下跨独立模型原厂全量真实 CLI 闭环通过 | 在基线 **`fb94e83`** 完成 **8 家国内独立原厂 × 7 案例 = `56 / 56` PASS**；详见 [BENCHMARK_REPORT.md](./benchmarks/BENCHMARK_REPORT.md) | ✅ |
 | **M5a** | **终审级门面、展厅与离线 CI** | 双话题与验收表更新、`docs/assets/*.svg`、`docs/index.html` 零 CDN 展厅、GitHub Actions 离线 CI | 本文档、[docs/index.html](./docs/index.html)、4 组 `.svg` 视觉证据与 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 已全部落地验证 | ✅ |
-| **M5b** | **MCP/Skill 生态与演示视频** | `stdio MCP Server + SKILL.md` 挂载、`submission_audit.py`、`v1.0.0` Tag 与 3 分钟带字幕演示 MP4 | 将于下一 PR 交付 `MCP + Skill` 封装、视频分镜与 Release 视频附件 | ⏳ |
+| **M5b** | **MCP/Skill 生态封装与合规审计** | 零依赖 `stdio MCP Server`（5 工具）、`SKILL.md`、MIT `LICENSE`、`submission_audit.py` 一键审计 | [mcp_server.py](./src/easyeco/mcp_server.py)（`easyeco mcp`）、[SKILL.md](./SKILL.md)、[LICENSE](./LICENSE)、[submission_audit.py](./scripts/submission_audit.py) 已全部落地并通过 CI（仅余 3 分钟演示视频与 `v1.0.0` Release 待发布 `⏳`） | ✅ |
+| **M5c** | **终审演示视频与 Release** | 3 分钟演示视频与 `v1.0.0` Release | 待录制 3 分钟演示视频并发布 `v1.0.0` Release（`3 分钟演示视频与 v1.0.0 Release`） | ⏳ |
 
 ### 适用边界与已知限制（坦诚说明）
 
 - **适用范围**：当前专注于**中小型单板常见受控 ECO 场景**（Pin-to-Pin 器件平替、MCU 外设引脚重映射与局部重布、E24/LCSC/BOM 规范化及严格 DFM 去耦加固、高危红线拦截），尚未覆盖千引脚级多板高速总线（DDR/PCIe）长距蛇形等长规划。
-- **客户端与离线边界**：完整三端联动与 `format validate / DRC / 网表交叉对账` 依赖本机安装并可用 **`lceda-pro`（实测 `JLCEDA Pro 4.1.126`，要求 `4.1.70+`）**；在无客户端机器上（如 GitHub Ubuntu CI）可运行全部 **77 项离线单元测试**及 `--no-cli` 拓扑/门禁预检。
+- **客户端与离线边界**：完整三端联动与 `format validate / DRC / 网表交叉对账` 依赖本机安装并可用 **`lceda-pro`（实测 `JLCEDA Pro 4.1.126`，要求 `4.1.70+`）**；在无客户端机器上（如 GitHub Ubuntu CI）可运行全部 **87 项离线单元测试**及 `--no-cli` 拓扑/门禁预检。
 - **物理工艺与打样边界**：目前暂未完成实物回板焊接通电实测；PCB 复杂高频/热焊盘铺铜拓扑仍建议改版交付后在嘉立创EDA界面二次目视终审。
 - **上游格式兼容基线说明**：`JLCEDA Pro 4.1.126` 对基准工程中的 `PCB1.epcb2` 在 `format validate` 严格模式下会报 5 条上游缺省字段差异（`--lenient true` 自动降级为 warning），EasyECO 通过 **基线增量误差门禁（严格要求本次改版新增严格错误数 = 0）** 确保绝不引入新格式破坏。
 
@@ -114,7 +116,7 @@ git clone https://github.com/xu2007yj/easyeco.git
 cd easyeco
 uv sync --dev
 
-# 2) 运行全量 77 项离线单元测试与安全回归（覆盖率 89%）
+# 2) 运行全量 87 项离线单元测试与安全回归（覆盖率 89%）
 uv run pytest -m "not live_cli and not live_llm" --cov=src/easyeco
 
 # 3) 配置本地密钥模板（按需填入任一已开通原厂或聚合通道 Key；.env 已被 .gitignore 忽略）
@@ -146,16 +148,46 @@ uv run easyeco bench run --vendors xiaomi,deepseek --models deepseek=deepseek-v4
 
 # 从已归档 results/ 聚合生成标准 BENCHMARK_REPORT.md
 uv run easyeco bench report --results-dir benchmarks/results --out benchmarks/BENCHMARK_REPORT.md
+
+# 一键交卷合规审计（核验核心引擎零变更、零密钥/私有域名泄露、8 原厂一致性与零 CDN 展厅）
+uv run python scripts/submission_audit.py
 ```
 
 ---
 
-## 六、仓库目录结构与开发规范
+## 六、MCP Server & Agent Skill 生态接入（零重型依赖）
+
+`EasyECO` 已封装为 **纯 Python 标准库 JSON-RPC 2.0 over stdio MCP Server** 与跨平台通用 **[`SKILL.md`](./SKILL.md)**（对齐 `easyeda/*` 官方 Frontmatter 规范），可直接挂载至 Antigravity / Claude Code / Cursor / Codex：
+
+```json
+{
+  "mcpServers": {
+    "easyeco": {
+      "command": "uv",
+      "args": ["run", "--directory", "/abs/path/to/easyeco", "easyeco", "mcp"]
+    }
+  }
+}
+```
+
+| 暴露 MCP 工具 | 复用核心能力 | 核心参数与用途 | 写盘行为 |
+| :--- | :--- | :--- | :--- |
+| `probe_env` | `JlcCli` + `ProviderRegistry` | 探测 `lceda-pro` 与已就绪模型路由（严格脱敏，绝不返回 API Key 或私有 URL） | 只读 / 脱敏 |
+| `inspect_topology` | `build_topology()` | 解析 `.eprj3` 返回器件、引脚、网络、锁定目标与错配摘要 | 只读 |
+| `validate_eco_plan` | `EcoPlan` + `SafetyGate` + `validate_plan_lcsc` | 对候选方案执行 Pydantic v2、前置安全门禁与 LCSC 实库核验 | 只读（零改盘） |
+| `run_eco` | `EasyECOWorkflow.run()` | 执行完整 ECO 改版与闭环校验（支持 `lock_pos`、`lock_subcircuit`、`strict_dfm`、`use_cli`） | 写输出与 4 份报告 |
+| `read_eco_report` | `eco_diff.json` + `trace.json` | 读取指定输出/报告目录的拓扑 Diff、DRC 与自修复轨迹摘要 | 只读 |
+
+---
+
+## 七、仓库目录结构与开发规范
 
 ```text
 easyeco/
-├── .github/workflows/ci.yml      # GitHub Actions 离线回归 CI + 密钥/CDN 零泄露门禁
-├── README.md                     # 主文档（含参赛话题、验收表、8 厂商战绩与复现矩阵）
+├── .github/workflows/ci.yml      # GitHub Actions 离线回归 CI + 密钥/CDN 零泄露门禁 + 交卷审计
+├── LICENSE                       # MIT License (Copyright 2026 xu2007yj)
+├── README.md                     # 主文档（含参赛话题、验收表、8 厂商战绩、MCP/Skill 接入与复现矩阵）
+├── SKILL.md                      # 标准 Agent Skill 定义（适用边界、红线、CLI/MCP 挂载与 4 案例触发）
 ├── AGENT_SPEC.md                 # 项目架构规范书
 ├── providers.yaml                # 模型原厂 (vendors) × 接入网关 (gateways) 路由矩阵
 ├── pyproject.toml / uv.lock      # Python 3.11+ 工程与锁定依赖
@@ -168,13 +200,16 @@ easyeco/
 │   ├── BENCHMARK_REPORT.md       # 自动聚合的 8 原厂 × 7 案例实测报告 (56/56 PASS)
 │   └── results/<vendor>/         # 8 家原厂不可篡改实测存档（summary.json / ECO_REPORT / SVG / trace）
 ├── cases/                        # 4 套（7 子项）自包含 .eprj3 案例与自动化断言脚本
+├── scripts/
+│   └── submission_audit.py       # 一键交卷合规审计脚本（红线 Diff / 脱敏 / 8 原厂一致性 / 零 CDN，支持 --json）
 ├── src/easyeco/
-│   ├── cli.py                    # Typer + Rich 命令行入口 (probe / inspect / validate / run / bench)
+│   ├── cli.py                    # Typer + Rich 命令行入口 (probe / inspect / validate / run / bench / mcp)
+│   ├── mcp_server.py             # 零依赖 JSON-RPC 2.0 over stdio MCP Server（5 个标准工具）
 │   ├── core/                     # 确定性底座 (eprj_io / topology / jlc_cli / lcsc_catalog / dsl / executor / safety)
 │   ├── agent/                    # 3 轮自修复状态机 (workflow / prompts / reporter / html_report)
 │   ├── llm/                      # 统一多原厂适配器与 JSON 修复中间件 (adapter / repair)
 │   └── bench/                    # 同版本矩阵评测器与报告生成器 (models / runner / report)
-└── tests/                        # 11 组测试模块（77 项离线单测 89% 覆盖率 + 8 项实机端到端标志用例）
+└── tests/                        # 13 组测试模块（87 项离线单测 89% 覆盖率 + 8 项实机端到端标志用例）
 ```
 
-> 本项目遵循 MIT 开源理念，全部核心代码与实测档案均基于真实连续里程碑 Commit 开发并托管于 [xu2007yj/easyeco](https://github.com/xu2007yj/easyeco)。
+> 本项目遵循 [MIT License](./LICENSE) 开源发布，全部核心代码与实测档案均基于真实连续里程碑 Commit 开发并托管于 [xu2007yj/easyeco](https://github.com/xu2007yj/easyeco)。

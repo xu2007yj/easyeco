@@ -17,6 +17,7 @@ from easyeco.core.exceptions import EasyECOError, ExitCode
 from easyeco.core.jlc_cli import JlcCli
 from easyeco.core.topology import build_topology
 from easyeco.llm.adapter import LlmAdapter, ProviderRegistry
+from easyeco.mcp_server import serve_stdio
 
 app = typer.Typer(
     name="easyeco",
@@ -363,6 +364,14 @@ def bench_report(
     """Aggregate archived vendor results into `BENCHMARK_REPORT.md`."""
     _, md_path = generate_benchmark_report(results_dir, output_path=out, target_git_sha=git_sha)
     console.print(f"Generated benchmark report -> {md_path}")
+
+
+@app.command("mcp")
+def mcp() -> None:
+    """Start the zero-dependency JSON-RPC 2.0 over stdio MCP server."""
+    code = serve_stdio()
+    if code:
+        raise typer.Exit(code=code)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install uv & Python 3.11
         uses: astral-sh/setup-uv@v5
@@ -64,3 +66,6 @@ jobs:
           assert not re.search(r"<script[^>]+src=|<link[^>]+href=['\"]https?://", idx, re.I), "External script/stylesheet found in docs/index.html"
           print(f"Hygiene OK: {len(tracked_files)} tracked files, {len(svgs)} valid SVGs, zero leaks, zero CDN.")
           PY
+
+      - name: Run one-command submission compliance audit
+        run: uv run python scripts/submission_audit.py
