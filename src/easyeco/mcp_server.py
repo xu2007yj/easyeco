@@ -685,25 +685,90 @@ class McpServer:
         return self.handle_message(decoded)
 
 
+def _read_stdio_frame(in_stream: TextIO) -> tuple[str, bool] | None:
+    """Read either a standard MCP NDJSON line or an LSP-style Content-Length framed payload."""
+    while True:
+        raw_line = in_stream.readline()
+        if raw_line == "":
+            return None
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+
+        if stripped.lower().startswith("content-length:"):
+            headers: dict[str, str] = {}
+            cur_line = stripped
+            while cur_line:
+                if ":" in cur_line:
+                    hk, hv = cur_line.split(":", 1)
+                    headers[hk.strip().lower()] = hv.strip()
+                nxt = in_stream.readline()
+                if nxt == "":
+                    break
+                cur_line = nxt.strip()
+
+            raw_len = headers.get("content-length", "")
+            try:
+                content_length = int(raw_len)
+            except ValueError:
+                content_length = -1
+            if content_length <= 0:
+                return (raw_line, True)
+
+            chunks: list[str] = []
+            bytes_read = 0
+            while bytes_read < content_length:
+                ch = in_stream.read(1)
+                if ch == "":
+                    break
+                chunks.append(ch)
+                bytes_read += len(ch.encode("utf-8"))
+            return ("".join(chunks), True)
+
+        return (stripped, False)
+
+
+def _write_stdio_frame(out_stream: TextIO, response: dict[str, Any], *, use_content_length: bool) -> None:
+    """Write a JSON-RPC 2.0 response frame using NDJSON or Content-Length header framing."""
+    body_text = json.dumps(response, ensure_ascii=False)
+    if use_content_length:
+        byte_len = len(body_text.encode("utf-8"))
+        out_stream.write(f"Content-Length: {byte_len}\r\n\r\n{body_text}")
+    else:
+        out_stream.write(f"{body_text}\n")
+    out_stream.flush()
+
+
 def serve_stdio(
     *,
     stdin: TextIO | None = None,
     stdout: TextIO | None = None,
     server: McpServer | None = None,
 ) -> int:
-    """Run line-delimited JSON-RPC 2.0 MCP stdio loop until EOF."""
+    """Run JSON-RPC 2.0 MCP stdio loop (NDJSON primary + Content-Length compatibility) until EOF."""
+    if stdin is None and hasattr(sys.stdin, "reconfigure"):
+        try:
+            sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if stdout is None and hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+        except Exception:
+            pass
+
     in_stream = stdin if stdin is not None else sys.stdin
     out_stream = stdout if stdout is not None else sys.stdout
     srv = server if server is not None else McpServer()
 
     while True:
-        raw_line = in_stream.readline()
-        if raw_line == "":
+        frame = _read_stdio_frame(in_stream)
+        if frame is None:
             break
-        response = srv.process_line(raw_line)
+        payload_text, use_content_length = frame
+        response = srv.process_line(payload_text)
         if response is not None:
-            out_stream.write(json.dumps(response, ensure_ascii=False) + "\n")
-            out_stream.flush()
+            _write_stdio_frame(out_stream, response, use_content_length=use_content_length)
     return 0
 
 

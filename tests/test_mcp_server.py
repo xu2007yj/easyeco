@@ -622,3 +622,163 @@ def test_mcp_jsonrpc_error_paths_and_cli_and_subprocess_pipes(
     assert len(out_lines) == 2
     assert json.loads(out_lines[0])["result"]["serverInfo"]["name"] == "easyeco-mcp"
     assert len(json.loads(out_lines[1])["result"]["tools"]) == 5
+
+
+def test_mcp_tool_stdout_print_redirected_to_stderr_preserves_ndjson_stream(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import contextlib
+
+    monkeypatch.setattr("easyeco.llm.adapter.load_dotenv_if_present", lambda *a, **k: None)
+    monkeypatch.setenv("XIAOMI_API_KEY", "dummy-mcp-xiaomi-key")
+
+    class _NoisyCli(JlcCli):
+        def probe_capabilities(self) -> CliCapabilities:
+            print("NOISY_PROBE_PRINT_MUST_GO_TO_STDERR")
+            return CliCapabilities(available=False, mode="none")
+
+    def _make_noisy_workflow() -> EasyECOWorkflow:
+        payload = {
+            "plan_id": "mcp-noisy",
+            "summary": "Replace U2 cleanly despite tool stdout prints",
+            "operations": [
+                {
+                    "op": "REPLACE_COMPONENT",
+                    "refdes": "U2",
+                    "new_manufacturer": "Microne",
+                    "new_mpn": "ME6211C33M5G-N",
+                    "new_lcsc": "C82942",
+                    "new_value": "3.3V/500mA",
+                    "preserve_position": True,
+                }
+            ],
+        }
+
+        class _VerboseWorkflow(EasyECOWorkflow):
+            def run(self, *args: Any, **kwargs: Any):  # type: ignore[override]
+                print("NOISY_WORKFLOW_PRINT_MUST_GO_TO_STDERR")
+                return super().run(*args, **kwargs)
+
+        adapter = LlmAdapter(
+            client=httpx.Client(
+                transport=httpx.MockTransport(
+                    lambda _r: httpx.Response(
+                        200,
+                        json={
+                            "id": "chatcmpl-noisy",
+                            "model": "mimo-v2.6-flash",
+                            "choices": [{"message": {"role": "assistant", "content": json.dumps(payload)}}],
+                            "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20},
+                        },
+                    )
+                )
+            )
+        )
+        return _VerboseWorkflow(
+            registry=ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml"),
+            adapter=adapter,
+        )
+
+    srv = McpServer(
+        cli_factory=_NoisyCli,
+        registry_factory=lambda: ProviderRegistry.from_yaml(REPO_ROOT / "providers.yaml"),
+        workflow_factory=_make_noisy_workflow,
+    )
+    frames = [
+        json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "probe_env"}}),
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "run_eco",
+                    "arguments": {
+                        "project": str(CASE1_DIR / "project"),
+                        "instruction": "Replace U2",
+                        "output_dir": str(tmp_path / "noisy_out"),
+                        "lock_pos": ["U2"],
+                        "vendor": "xiaomi",
+                        "use_cli": False,
+                    },
+                },
+            }
+        ),
+    ]
+    in_buf = io.StringIO("\n".join(frames) + "\n")
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+        code = serve_stdio(stdin=in_buf, stdout=out_buf, server=srv)
+
+    assert code == 0
+    stdout_text = out_buf.getvalue()
+    assert "NOISY_PROBE_PRINT_MUST_GO_TO_STDERR" not in stdout_text
+    assert "NOISY_WORKFLOW_PRINT_MUST_GO_TO_STDERR" not in stdout_text
+
+    # Notification produced 0 lines; 2 tools/call produced 2 clean NDJSON lines.
+    parsed_lines = [json.loads(ln) for ln in stdout_text.splitlines() if ln.strip()]
+    assert [msg["id"] for msg in parsed_lines] == [1, 2]
+    assert parsed_lines[0]["result"]["isError"] is False
+    assert parsed_lines[1]["result"]["isError"] is False
+
+    stderr_text = err_buf.getvalue()
+    assert "NOISY_PROBE_PRINT_MUST_GO_TO_STDERR" in stderr_text
+    assert "NOISY_WORKFLOW_PRINT_MUST_GO_TO_STDERR" in stderr_text
+
+
+def test_mcp_content_length_framed_stdio_and_utf8_subprocess() -> None:
+    def _frame(obj: dict[str, Any]) -> bytes:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        return f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+
+    # Verify Content-Length framing in-process (for coverage) including notification & invalid length.
+    def _str_frame(obj: dict[str, Any]) -> str:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        return f"Content-Length: {len(raw)}\r\n\r\n" + raw.decode("utf-8")
+
+    in_str = (
+        _str_frame({"jsonrpc": "2.0", "id": 10, "method": "initialize", "params": {"clientInfo": {"title": "测试端"}}})
+        + _str_frame({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        + "Content-Length: invalid\r\n\r\n"
+        + _str_frame({"jsonrpc": "2.0", "id": 11, "method": "ping"})
+    )
+    out_str_buf = io.StringIO()
+    assert serve_stdio(stdin=io.StringIO(in_str), stdout=out_str_buf) == 0
+    out_str = out_str_buf.getvalue()
+    assert "Content-Length: " in out_str
+    assert '"id": 10' in out_str
+    assert '"id": 11' in out_str
+
+    # Include multi-byte UTF-8 Chinese payload + notification to verify real OS stdio pipe byte framing.
+    payload_bytes = (
+        _frame({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "clientInfo": {"title": "中文客户端"}}})
+        + _frame({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        + _frame({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    )
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "easyeco.mcp_server"],
+        cwd=str(REPO_ROOT),
+        input=payload_bytes,
+        capture_output=True,
+        timeout=15,
+        check=True,
+    )
+    raw_out = proc.stdout
+    parsed: list[dict[str, Any]] = []
+    pos = 0
+    while pos < len(raw_out):
+        hdr_end = raw_out.index(b"\r\n\r\n", pos)
+        hdr = raw_out[pos:hdr_end].decode("ascii")
+        assert hdr.startswith("Content-Length: ")
+        length = int(hdr.split(":", 1)[1].strip())
+        body_start = hdr_end + 4
+        body_end = body_start + length
+        parsed.append(json.loads(raw_out[body_start:body_end].decode("utf-8")))
+        pos = body_end
+
+    assert [r["id"] for r in parsed] == [1, 2]
+    assert parsed[0]["result"]["protocolVersion"] == "2024-11-05"
+    assert len(parsed[1]["result"]["tools"]) == 5

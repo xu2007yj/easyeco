@@ -113,7 +113,7 @@
     <div class="kpi"><div class="kpi-k">真机 CLI 全矩阵闭环</div><div class="kpi-v" style="color:#34d399">56 / 56</div><div class="kpi-s">JLCEDA Pro 4.1.126 · 7 组硬断言全绿</div></div>
     <div class="kpi"><div class="kpi-k">锁定器件坐标偏移</div><div class="kpi-v" style="color:#7dd3fc">&Delta;max = 0.0 mil</div><div class="kpi-s">受保护电源 / 晶振子电路哈希零变化</div></div>
     <div class="kpi"><div class="kpi-k">安全红线熔断拦截</div><div class="kpi-v" style="color:#fda4af">100% 阻断</div><div class="kpi-s">3V3-GND 短路 &amp; U999 零篡改回滚</div></div>
-    <div class="kpi"><div class="kpi-k">离线自动化单测覆盖率</div><div class="kpi-v">85 PASS · 89%</div><div class="kpi-s">分支+语句联合覆盖 · 零网络依赖</div></div>
+    <div class="kpi"><div class="kpi-k">离线自动化单测覆盖率</div><div class="kpi-v">87 PASS · 89%</div><div class="kpi-s">分支+语句联合覆盖 · 零网络依赖</div></div>
   </section>
 
   <section class="panel">
@@ -449,7 +449,7 @@
     <pre class="cmd">git clone https://github.com/xu2007yj/easyeco.git &amp;&amp; cd easyeco
 uv sync --dev
 cp .env.example .env   # 写入任意已开通厂商 Key（如 XIAOMI_API_KEY / WASU_API_KEY）
-uv run pytest -m "not live_cli and not live_llm" --cov=src/easyeco   # 77 项离线单测全绿 (89% 覆盖率)
+uv run pytest -m "not live_cli and not live_llm" --cov=src/easyeco   # 87 项离线单测全绿 (89% 覆盖率)
 uv run easyeco probe                                                   # 探测本机 lceda-pro CLI 与可用原厂路由
 uv run easyeco bench run --vendors xiaomi --cases case1_ldo_replace    # 实机复现单原厂闭环并生成 diff_summary.html</pre>
   </section>
